@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NCAAB Gambling Competition</title>
+<!-- Home-screen app (GitHub Pages). Inside Apps Script these links don't resolve and are ignored. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="theme-color" content="#111316">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="NCAAB Pick'em">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly league office, crisp and readable.
+   IDEA: the arena scoreboard and the pick sheet taped beside it.
+   PICTURE: the slate of games itself, each a scoreboard row with pick buttons.
+   COLOUR and TYPE: charcoal scoreboard band, white sheet, basketball orange accent; Barlow Condensed + Inter.
+   LAYOUT: band header with tabs, then the working sheet; standings in three columns that stack. */
+/* Always dark, whatever the phone or laptop is set to. */
+:root{color-scheme:dark;--bg:#111316;--ink:#eceef1;--mute:#9aa3ad;--line:#2a2f35;--card:#1a1d21;--band:#1b1e22;--acc:#e8590c;--acc2:#3a2214;--ok:#4cc38a;--no:#d13b42}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#f3f4f6;border-bottom:4px solid var(--acc)}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-top:28px}
+header h1{margin:0;font-size:clamp(34px,6vw,48px);line-height:1.05}
+header p{margin:2px 0 0;color:#aab2bb;font-size:14px}
+.me{font-size:14px;color:#cfd5db;padding-bottom:6px}
+.me b{color:#fff}
+.link{background:none;border:0;color:#aab2bb;text-decoration:underline;padding:8px 4px;min-height:44px;font-size:14px}
+nav{display:flex;gap:4px;margin-top:20px}
+nav button{background:none;border:0;color:#aab2bb;padding:12px 16px;min-height:44px;font-weight:600;border-radius:8px 8px 0 0}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div><h1>NCAAB Gambling Competition</h1><p>College Basketball Pick'em, 2026-27 Season</p></div>
+      <div class="me" id="me"></div>
+    </div>
+    <nav role="tablist">
+      <button role="tab" id="tab-picks" aria-selected="true">Picks</button>
+      <button role="tab" id="tab-standings" aria-selected="false">Standings</button>
+      <button role="tab" id="tab-rules" aria-selected="false">Rules</button>
+      <button role="tab" id="tab-team" class="hide" aria-selected="false"></button>
+    </nav>
+  </div>
+</header>
+
+<style>
+.note{margin:20px 0 0;padding:12px 16px;border-radius:10px;background:var(--acc2);font-size:15px}
+.join{max-width:460px;margin:40px 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.join h2{margin:0 0 4px;font-size:32px;line-height:1.05}
+.join p{margin:0 0 16px;color:var(--mute)}
+.join form{display:flex;gap:8px;flex-wrap:wrap}
+.join input.pin{flex:0 1 130px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px;margin-bottom:14px}
+.seg button{border:0;background:none;border-radius:7px;min-height:44px;font-weight:700;font-size:16px;color:var(--mute)}
+.seg button[aria-selected=true]{background:var(--acc);color:#fff}
+.filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 16px}
+.seg.mini{margin:0;flex:0 1 auto;grid-template-columns:repeat(3,auto)}
+.seg.mini button{min-height:38px;font-size:14px;padding:0 12px}
+.seg.mini button[aria-pressed=true]{background:var(--acc);color:#fff}
+.toggles{display:flex;flex-wrap:wrap;gap:6px}
+.toggles button{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font-weight:600;font-size:14px}
+.toggles button[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:var(--acc2)}
+.stackform{flex-direction:column;align-items:stretch}
+.stackform label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+.stackform label input{flex:none}
+.stackform .opt{font-weight:400;color:var(--mute)}
+.stackform .row{display:flex;gap:8px;flex-wrap:wrap}
+.join input,.inline input{flex:1 1 200px;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 18px;min-height:44px;font-weight:600;white-space:nowrap}
+.panelhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.panelhead h2{margin:0}
+.closebtn{width:44px;height:44px;margin:-8px -10px 0 0;border:0;background:none;color:var(--mute);font-size:28px;line-height:1;border-radius:8px}
+.join h3{margin:14px 0 2px;font-size:16px}
+.join .help{margin:0 0 12px;font-size:14px;color:var(--mute)}
+.join hr{border:0;border-top:1px solid var(--line);margin:18px 0 4px}
+.inline{display:flex;gap:8px}
+.livenote{grid-column:1/-1;margin:0;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--no);border-radius:10px;font-size:14px;color:var(--mute);background:var(--card)}
+.tname{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tname:hover{text-decoration:underline;text-underline-offset:3px}
+.tlogo{background:none;border:0;padding:0;margin:0;cursor:pointer;flex:none;line-height:0}
+.tlogo .lg{display:block}
+.sec{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:10px 0 -4px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.sec span{font-weight:600;letter-spacing:0}
+.sec.live{color:var(--ink)}
+.sec .qtog{gap:8px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;min-height:36px;cursor:pointer}
+.teampage{padding:24px 0 48px;max-width:720px}
+.thead{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.thead .lg{width:64px;height:64px;flex:none;border-radius:12px;background:#fff;padding:4px;object-fit:contain}
+.thead h2{margin:0 0 4px;font-size:28px;line-height:1.1}
+.thead p{margin:0;color:var(--mute);font-size:15px}
+.teampage h3{margin:0 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.sched{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.sched li{display:grid;grid-template-columns:5.6em minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.sched .when{color:var(--mute);font-size:13px}
+.sched .opp{display:flex;align-items:center;gap:6px;min-width:0;color:var(--mute)}
+.sched .opp .tname{color:var(--ink);font-weight:600}
+.sched .orank{color:var(--mute);font-weight:500}
+.sched .ntag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--line);color:var(--ink)}
+.sched .out{text-align:right;white-space:nowrap;color:var(--mute)}
+.sched .res{font-weight:800}
+.sched .res.w{color:var(--ok)}
+.sched .res.l{color:var(--no)}
+.sched .out .num{color:var(--ink)}
+.sched .ats{grid-column:2/-1;margin-top:-6px;font-size:13px;color:var(--mute)}
+.sched .ats.na{color:#6b737c}
+.sched .ats b{font-weight:700}
+.sched .ats .covered{color:var(--ok)}
+.sched .ats .missed{color:var(--no)}
+.sched .ats .push{color:var(--ink)}
+.textbtn{background:none;border:0;padding:0 2px;min-height:44px;color:var(--mute);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.offer{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,380px) auto;align-items:center;gap:10px 20px;margin:20px 0 0;padding:14px 16px 14px 18px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:12px;background:var(--card)}
+.offer-text{display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.4;color:var(--mute)}
+.offer-text b{color:var(--ink);font-size:16px}
+@media (max-width:999px){.offer{grid-template-columns:minmax(0,440px) auto;justify-content:start;gap:12px 20px}.offer-text{grid-column:1/-1}}
+@media (max-width:520px){.offer{grid-template-columns:minmax(0,1fr);gap:10px}.offer .textbtn{justify-self:start;min-height:32px}}
+.pill{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.02em;vertical-align:1px;background:var(--line);color:var(--ink)}
+.pill.on{background:#173a2a;color:var(--ok)}
+#remOff{margin-top:2px}
+</style>
+<style>
+.lockline{background:var(--acc2);border-bottom:1px solid var(--line);font-size:15px}
+.lockline .wrap{padding-top:12px;padding-bottom:12px}
+</style>
+<div class="lockline"><div class="wrap"><b>Picks save as you make them.</b> Press Submit to lock in your day, or Edit Picks to unlock it. Every pick locks for good when its game tips off.</div></div>
+<main class="wrap">
+  <div id="msg" class="note hide" role="status"></div>
+  <section id="join" class="join hide">
+    <div class="seg" role="tablist" aria-label="Join or log in">
+      <button type="button" role="tab" id="modeJoin" aria-selected="true">Join League</button>
+      <button type="button" role="tab" id="modeLogin" aria-selected="false">Log In</button>
+    </div>
+    <p id="joinHelp"></p>
+    <form id="joinForm"><input id="joinName" maxlength="24" placeholder="Your name" required autocomplete="nickname"><input id="joinPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4-digit PIN" required autocomplete="off" class="pin"><button class="btn" id="joinBtn">Join League</button></form>
+  </section>
+  <section id="account" class="join hide">
+    <div class="panelhead"><h2>Account</h2><button type="button" class="closebtn" id="acctClose" aria-label="Close">&times;</button></div>
+    <h3>Daily Reminder</h3>
+    <p class="help" id="remHelp"></p>
+    <form id="remForm" class="inline">
+      <input id="remEmail" type="email" autocomplete="email" placeholder="you@example.com" required aria-label="Email address">
+      <button class="btn" id="remSave">Turn On</button>
+    </form>
+    <button type="button" class="textbtn hide" id="remOff">Turn Off Reminders</button>
+    <hr>
+    <h3>Name And PIN</h3>
+    <p class="help">Enter your current PIN, then change your name, your PIN, or both. Your picks and record stay the same.</p>
+    <form id="acctForm" class="stackform">
+      <label>Current PIN<input id="acctPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"></label>
+      <label>Name<input id="acctName" maxlength="24" required autocomplete="nickname"></label>
+      <label>New PIN<input id="acctNewPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="Leave blank to keep it"></label>
+      <div class="row"><button class="btn">Save Changes</button></div>
+    </form>
+  </section>
+  <section id="offer" class="offer hide" aria-label="Daily reminder">
+    <div class="offer-text"><b>Get An 11 AM Reminder</b><span>One email around 11 AM Eastern, only on days you still have picks to make.</span></div>
+    <form id="offerForm" class="inline">
+      <input id="offerEmail" type="email" autocomplete="email" placeholder="you@example.com" required aria-label="Email address">
+      <button class="btn">Remind Me</button>
+    </form>
+    <button type="button" class="textbtn" id="offerNo">No Thanks</button>
+  </section>
+
+<style>
+.datebar{display:flex;align-items:center;gap:8px;margin:24px 0 6px}
+.datebar h2{margin:0;font-size:clamp(21px,6vw,38px);line-height:1.05;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.arrow{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:20px;line-height:1}
+.arrow:disabled{opacity:.35;cursor:default}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.slate{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:14px;padding-bottom:40px;align-items:start}
+.g{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 16px}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:8px}
+.meta .live{color:var(--acc);font-weight:600}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--no);margin-right:6px;vertical-align:1px;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.team{display:flex;align-items:center;gap:8px;padding:4px 0}
+.team .lg{width:30px;height:30px;flex:none;border-radius:7px;background:#fff;padding:2px;object-fit:contain;box-shadow:0 0 0 1px var(--line)}
+.team .lg.blank{background:var(--line);box-shadow:none}
+.where{font-size:12px;color:var(--mute);margin:-4px 0 6px}
+.where .ns{font-weight:700;color:var(--acc);margin-right:6px}
+.who{display:grid;grid-template-columns:78px 1fr 1fr;gap:6px;margin-top:5px}
+.who>div{display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start}
+.who .none{font-size:12px;color:var(--mute);padding:2px 0}
+.chip{font-size:12px;line-height:1.35;padding:2px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.chip.you{font-weight:700;color:var(--ink);box-shadow:0 0 0 1.5px var(--acc)}
+.who .w .chip{background:color-mix(in srgb,var(--ok) 16%,var(--bg));border-color:color-mix(in srgb,var(--ok) 50%,var(--bg))}
+.who .x .chip{opacity:.55}
+.skipped{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:12px;color:var(--mute)}
+.skipped b{color:var(--ink);font-weight:600}
+.team .rk{font-size:13px;font-weight:700;color:var(--ink);width:24px;flex:none;text-align:right}
+.team .nm{flex:1;display:flex;flex-direction:column;min-width:0}
+.team .nm b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team .nm .tname{font-weight:600;font-size:inherit}
+.team .nm small{font-size:12px;color:var(--mute);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team .sc:empty{min-width:0}
+.statbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0 6px;padding:0 12px;min-height:42px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--acc);font-size:14px;font-weight:700}
+.statbtn:hover{border-color:var(--acc)}
+.statbtn .ico{width:15px;height:15px;flex:none}
+.statbtn .lbl{white-space:nowrap}
+.statbtn[aria-expanded=true]{border-color:var(--acc);background:var(--acc2);color:var(--ink)}
+.g table.cmp{table-layout:fixed;width:100%;border-collapse:collapse;margin:2px 0 8px;font-size:13px;font-variant-numeric:tabular-nums}
+.g table.cmp th,.g table.cmp td{width:auto;padding:5px 3px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;max-width:none;overflow:visible;font-size:13px}
+.g table.cmp thead th:first-child{width:calc(7.95em + 6px)} /* fits the longest label, Turnover Margin; group rows span all columns */
+.g table.cmp thead th{color:var(--ink);font-weight:700;border-bottom:1px solid var(--mute)}
+.g table.cmp tbody th{text-align:left;color:var(--mute);font-weight:500}
+.g table.cmp td{color:var(--ink)}
+/* Phones: one size smaller so "#352 UTRGV (N)" stays on one line; small phones also borrow part of the card padding. */
+@media (max-width:400px){.g table.cmp th,.g table.cmp td{font-size:12px}}
+@media (max-width:374px){.g table.cmp{width:calc(100% + 16px);margin-left:-8px;margin-right:-8px}}
+@media (max-width:359px){.g table.cmp th,.g table.cmp td{font-size:11px}.g table.cmp{width:calc(100% + 24px);margin-left:-12px;margin-right:-12px}}
+.g table.cmp td.best{font-weight:700;color:var(--ok)}
+.g table.cmp tr:last-child th,.g table.cmp tr:last-child td{border-bottom:0}
+.g table.cmp tr.grp{cursor:pointer}
+.qtog{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;line-height:inherit}
+.qico{width:1.15em;height:1.15em;flex:none;color:var(--acc)}
+.g table.cmp tr.sub th,.g table.cmp tr.sub td{background:color-mix(in srgb,var(--bg) 55%,transparent)}
+/* Narrow phones: tighten spacing and type so every stat line stays on one line. */
+@media (max-width:420px){.g{padding:12px}.team{gap:6px}.team .rk{width:18px}.team .lg{width:26px;height:26px}}
+.team .sc{font-size:26px;min-width:44px;text-align:right;font-variant-numeric:tabular-nums;position:relative}
+.team.won .sc{color:var(--ok)}
+.team.won .sc::after{content:'\25C2';position:absolute;right:-11px;top:50%;transform:translateY(-50%);font-size:12px}
+.team.lost .sc{color:var(--no)}
+.pk{display:grid;grid-template-columns:78px 1fr 1fr;gap:6px;align-items:center;margin-top:8px}
+.pk>span{font-size:12px;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:5px}
+.lock{width:12px;height:12px;flex:none}
+.pk button.na{display:flex;align-items:center;justify-content:center;gap:6px;opacity:.7;cursor:not-allowed}
+.pk button.na .lock{width:13px;height:13px}
+.projtag{color:var(--acc);font-weight:600}
+.showing{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)}
+.pk button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600;font-size:14px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.pk button:disabled{cursor:default}
+.pk button:disabled:not([aria-pressed=true]):not(.ok):not(.no):not(.lk){opacity:.55}
+/* Final: winning side green, losing side red (same colors as the scores); your pick gets a white ring. */
+.pk button.ok{background:var(--ok);border-color:var(--ok);color:#0b1a12}
+.pk button.no{background:var(--no);border-color:var(--no);color:#fff}
+.pk button.ok[aria-pressed=true],.pk button.no[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff}
+/* Tipped but not final: everything grayed out; your pick keeps an orange outline. */
+.pk button.lk{background:#24282d;border-color:#24282d;color:var(--mute)}
+.pk button.lk[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 0 0 2px var(--acc)}
+.nb{white-space:nowrap}
+.pk button.blocked{opacity:.4;cursor:not-allowed}
+.cardnote{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--acc2);font-size:13px}
+.pk .nl{grid-column:2/4;font-size:13px;color:var(--mute)}
+.empty{grid-column:1/-1;padding:40px 0;color:var(--mute)}
+.submit{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 16px}
+.submit p{margin:0;font-size:15px}
+.submit .done{font-weight:600;color:var(--ok)}
+.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 18px;min-height:44px;font-weight:600}
+</style>
+  <section id="picks">
+    <div class="datebar">
+      <button class="arrow" id="prev" aria-label="Previous day">&#8249;</button>
+      <h2 id="dayTitle">Loading</h2>
+      <button class="arrow" id="next" aria-label="Next day">&#8250;</button>
+    </div>
+    <p class="sub" id="daySub"></p>
+    <div class="filters hide" id="filters">
+      <div class="seg mini" role="group" aria-label="Show">
+        <button type="button" data-show="all">All Games</button><button type="button" data-show="mine">My Picks</button><button type="button" data-show="open">Not Picked</button>
+      </div>
+      <div class="toggles" role="group" aria-label="Only show">
+        <button type="button" data-f="top25">Top 25</button><button type="button" data-f="ml">Moneyline</button><button type="button" data-f="spread">Spread</button>
+      </div>
+    </div>
+    <div class="submit hide" id="submitBar"></div>
+    <div class="slate" id="slate"></div>
+  </section>
+
+<style>
+.boards{display:grid;grid-template-columns:minmax(0,1fr);gap:32px 48px;margin:24px 0 40px}
+@media(min-width:900px){.boards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.boards .board:first-child{grid-column:1/-1}}
+.board h2{margin:0 0 8px;font-size:30px;line-height:1.05}
+.board h2 small{font:500 13px Inter,sans-serif;color:var(--mute);margin-left:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:12px;color:var(--mute);font-weight:600;text-align:right;padding:6px 4px;border-bottom:2px solid var(--ink)}
+td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left;width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td:first-child{color:var(--mute);width:28px}
+th:nth-child(n+3),td:nth-child(n+3){text-align:center;padding-inline:8px}
+tr.mine td{background:var(--acc2)}
+tr.lead td:nth-child(2){font-weight:700}
+td.pos{color:var(--ok)}td.neg{color:var(--no)}
+.foot{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)}
+@media(max-width:420px){table{font-size:13px}th,td,th:nth-child(n+3),td:nth-child(n+3){padding-inline:3px}}
+</style>
+  <section id="standings" class="hide">
+    <div class="boards" id="boards"></div>
+    <p class="foot" style="margin:-24px 0 40px">* Units and dollars are based on hypothetical $100 bets: spread picks at -110, moneyline picks at the odds posted with the morning slate. 1 unit = $100. Each skipped pick costs 0.10 units ($10).</p>
+  </section>
+
+<style>
+.rules{max-width:680px;margin:24px 0 48px}
+.rules h2{font-size:30px;margin:28px 0 6px;line-height:1.05}
+.rules p,.rules li{color:var(--ink)}
+.rules ul{padding-left:20px}
+</style>
+  <section id="rules" class="rules hide">
+    <h2>The Picks</h2>
+    <p>Every eligible game gets two picks: one against the spread and one on the moneyline. Each pick is treated as a hypothetical $100 bet, and the standings track units won or lost (1 unit = $100). Spread and Moneyline each have their own standings, and Combined adds them together.</p>
+    <p>No moneyline is offered when the favorite is priced shorter than -1000 (for example -1500). Those games are spread only.</p>
+    <h2>Payouts</h2>
+    <ul>
+      <li>Spread picks are all priced at -110: a win pays +0.91 units ($90.91), a loss costs 1 unit ($100), and a push pays nothing.</li>
+      <li>Moneyline picks pay at the odds posted with the morning slate: +130 pays 1.30 units on a win, -155 pays 0.65 units. A loss costs 1 unit.</li>
+    </ul>
+    <h2>Matchups Included</h2>
+    <p>A game is on the slate when at least one team is in the NCAA NET top 100, or at least one team plays in the ACC, Big Ten, Big 12, Big East or SEC. All spreads, moneylines, and slate updates are posted each morning around 10 AM Eastern, using that morning's NET rankings.</p>
+    <h2>Submission Rules</h2>
+    <ul>
+      <li>Picks save as you make them and will lock at tipoff.</li>
+      <li>Press Submit to lock in the whole day early. Submitted picks can be unlocked with Edit Picks and changed until each game tips off.</li>
+      <li>Everyone's picks for a game become visible once it tips off, never before.</li>
+    </ul>
+    <h2>Skipped Picks</h2>
+    <p>A pick you leave blank costs 0.10 units ($10). Skipping can never add units, and it costs far less than a losing bet. The standings show how many picks each player skipped. A skipped spread pick on a game that ends in a push costs nothing. The season starts December 7 for everyone, so days before you join count as skipped.</p>
+    <h2>Standings</h2>
+    <p>Ranked by units. Records count only the picks you made.</p>
+  </section>
+  <section id="team" class="teampage hide"></section>
+</main>
+
+<script>
+{
+const START = '2026-12-07', TZ = 'America/New_York', SKIP = -0.1;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const etDate = d => new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit'}).format(d);
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// Phones get a shorter date so the heading stays on one line ("Wednesday, Dec 30"; "Wed, Dec 30" on the narrowest).
+const dayLabel = s => new Date(s + 'T12:00:00Z').toLocaleDateString(undefined, {
+  weekday: innerWidth < 380 ? 'short' : 'long', month: innerWidth < 700 ? 'short' : 'long', day: 'numeric', timeZone: 'UTC'});
+const tipLabel = iso => new Date(iso).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+const line = n => n === 0 ? 'PK' : (n > 0 ? '+' + n : String(n));
+const payout = ml => ml > 0 ? ml / 100 : 100 / -ml;
+const hasLine = g => typeof g.spread === 'number';
+const hasMl = g => typeof g.ml?.home === 'number' && typeof g.ml?.away === 'number';
+const fmtMl = n => n > 0 ? '+' + n : String(n);
+const fmtU = u => (u < 0 ? '-' : '+') + Math.abs(u).toFixed(2);
+const fmtD = u => (u < 0 ? '-$' : '+$') + Math.round(Math.abs(u) * 100).toLocaleString();
+
+const today = etDate(new Date());
+const S = {uid: null, pin: null, view: 'picks', date: today < START ? START : today,
+  days: {}, players: {}, picks: {}, mine: {}, reveal: {}, live: {}, proj: {}, openStats: {}, openGroups: {}, standings: [], loaded: false,
+  team: null, teams: {}, showFinal: false};
+
+function msg(text) { const m = $('msg'); m.textContent = text || ''; m.classList.toggle('hide', !text); }
+
+// ---------- scoring ----------
+function outcome(g, type) {
+  const diff = g.homeScore - g.awayScore + (type === 'ats' ? g.spread : 0);
+  return diff > 0 ? 'home' : diff < 0 ? 'away' : 'push';
+}
+function picksFor(uid, date) { return (uid === S.uid && S.mine[date]) || S.picks[uid]?.[date] || {}; }
+
+function standings() {
+  return S.standings.map(r => ({uid: r.id, name: r.name, rec: {ats: r.ats, su: r.su, all: r.all}}));
+}
+
+// ---------- rendering ----------
+function render() {
+  for (const v of ['picks', 'standings', 'rules', 'team']) {
+    $(v).classList.toggle('hide', S.view !== v);
+    $('tab-' + v).setAttribute('aria-selected', S.view === v);
+  }
+  $('tab-team').classList.toggle('hide', !S.team);
+  if (S.team) $('tab-team').innerHTML = esc(S.team.abbr || 'Team');
+  const joined = S.uid && S.players[S.uid];
+  $('me').innerHTML = joined ? 'Playing as <b>' + esc(S.players[S.uid].name) + '</b> <button class="link" id="acct">Account</button><button class="link" id="switch">Switch Player</button>' : '';
+  $('join').classList.toggle('hide', !(S.loaded && !joined));
+  $('offer').classList.toggle('hide', !(joined && S.view === 'picks' && S.reminder?.state === 'new' && $('account').classList.contains('hide')));
+  if (S.view === 'picks') renderPicks(); else if (S.view === 'standings') renderStandings(); else if (S.view === 'team') renderTeam();
+}
+
+// Line 1: overall record, conference record, NET rank. Line 2: home, away and neutral-site records.
+// Neutral = overall minus home minus away, since ESPN reports only the first three.
+const wl = x => (String(x || '').match(/^(\d+)-(\d+)/) || []).slice(1).map(Number);
+// Each piece ("Home 7-0") stays on one line; lines only break between pieces.
+const nb = t => '<span class="nb">' + t + '</span>';
+// Under each team: overall (conference) record and NET, then home / away / neutral. The rest is in Matchup Stats.
+const SEP = '\u2009&middot;\u2009';
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+function recLine(t) {
+  const r = t.rec;
+  const first = [r ? esc(r.all) + ' (' + esc(t.conf || 'Conf') + ' ' + esc(r.conf) + ')' : esc(t.conf || ''), t.rank ? 'NET ' + esc(t.rank) : '']
+    .filter(Boolean).join(SEP);
+  if (!r) return '<small>' + first + '</small>';
+  const n = neutralRec(r);
+  const second = ['Home ' + esc(r.home), 'Away ' + esc(r.away), n ? 'Neutral ' + n : ''].filter(Boolean).join(SEP);
+  return '<small>' + first + '</small><small>' + second + '</small>';
+}
+function neutralRec(r) {
+  const [aw, al] = wl(r.all), [hw, hl] = wl(r.home), [rw, rl] = wl(r.away);
+  return [aw, al, hw, hl, rw, rl].every(n => n >= 0) ? (aw - hw - rw) + '-' + (al - hl - rl) : '';
+}
+// Side-by-side comparison: away team in the left column, home team in the right. Better Torvik rank in bold.
+const QPLUS = '<svg class="qico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const QMINUS = '<svg class="qico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const CHART = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor"/><rect x="10" y="6" width="4" height="15" rx="1" fill="currentColor"/><rect x="17" y="9" width="4" height="12" rx="1" fill="currentColor"/></svg>';
+function statsPanel(g) {
+  const a = g.away, h = g.home, rows = [];
+  const add = (label, av, hv, better, cls) => {
+    if (!av && !hv) return;
+    const b = better ? better(av, hv) : 0;
+    rows.push('<tr' + (cls ? ' class="' + cls + '"' : '') + '><th>' + label + '</th><td' + (b < 0 ? ' class="best"' : '') + '>' + esc(av || '\u2013') + '</td><td' + (b > 0 ? ' class="best"' : '') + '>' + esc(hv || '\u2013') + '</td></tr>');
+  };
+  const lower = (x, y) => { const p = parseInt(String(x).replace('#', ''), 10), q = parseInt(String(y).replace('#', ''), 10); return p && q && p !== q ? (p < q ? -1 : 1) : 0; };
+  // A group row ("Q1-Q4 Records", "Team Stats") with a plus/minus icon; tapping it shows its rows underneath (closed by default).
+  // Every row in a group always shows (a dash means that number didn't load), so nothing silently disappears.
+  const group = (key, label, children) => {
+    const shown = children;
+    const id = g.id + ':' + key, open = !!S.openGroups[id];
+    rows.push('<tr class="grp" data-group="' + esc(id) + '"><th colspan="3"><button type="button" class="qtog" aria-expanded="' + open + '">' + label +
+      (open ? QMINUS : QPLUS) + '</button></th></tr>');
+    if (open) shown.forEach(c => add(c[0], c[1] || '\u2013', c[2] || '\u2013', c[3], 'sub'));
+  };
+  add('SOS', a.sos?.played && '#' + a.sos.played, h.sos?.played && '#' + h.sos.played);
+  group('quads', 'Q1-Q4 Records', [0, 1, 2, 3].map(i => ['Quad ' + (i + 1), a.quads?.[i], h.quads?.[i]]));
+  // ESPN per-game differentials: [points, free throws attempted, rebounds, turnovers, fouls].
+  // Turnover and Foul Margin are flipped (opponents' minus the team's): a negative number on ESPN shows here as positive,
+  // so positive always means good, like the other rows.
+  const dv = (t, i, sign = 1) => typeof t.diff?.[i] === 'number' ? (sign * t.diff[i] > 0 ? '+' : '') + (sign * t.diff[i] || 0).toFixed(1) : null;
+  const by = high => (x, y) => { const p = parseFloat(x), q = parseFloat(y); return isNaN(p) || isNaN(q) || p === q ? 0 : (p > q) === high ? -1 : 1; };
+  group('team', 'Team Stats', [
+    ['Torvik Offense', a.torvik && '#' + a.torvik.oeRank, h.torvik && '#' + h.torvik.oeRank, lower],
+    ['Torvik Defense', a.torvik && '#' + a.torvik.deRank, h.torvik && '#' + h.torvik.deRank, lower],
+    ['PPG Differential', dv(a, 0), dv(h, 0), by(true)],
+    ['FTA Differential', dv(a, 1), dv(h, 1), by(true)],
+    ['Rebound Margin', dv(a, 2), dv(h, 2), by(true)],
+    ['Turnover Margin', dv(a, 3, -1), dv(h, 3, -1), by(true)],
+    ['Foul Margin', dv(a, 4, -1), dv(h, 4, -1), by(true)]]);
+  // EvanMiya kill shots (10-0 runs). String() so a real 0 shows as 0, not as a dash.
+  const ks = (t, k) => t.miya ? String(t.miya[k]) : null;
+  const km = t => t.miya ? (t.miya.margin > 0 ? '+' : '') + t.miya.margin.toFixed(2) : null;
+  group('kill', 'Kill Shot Data', [
+    ['Total', ks(a, 'total'), ks(h, 'total'), by(true)],
+    ['Conceded', ks(a, 'conceded'), ks(h, 'conceded'), by(false)],
+    ['Margin/Game', km(a), km(h), by(true)]]);
+  const game = r => (r.rank ? '#' + r.rank + ' ' + r.abbr : 'Non-D1') + ' (' + r.site + ')'; // (H) Home, (A) Away, (N) Neutral
+  const win = t => t.results && (t.results.best ? game(t.results.best) : 'None');
+  const loss = t => t.results && (t.results.worst ? game(t.results.worst) : 'None');
+  add('Best Win', win(a), win(h));
+  add('Worst Loss', loss(a), loss(h));
+  add('ATS Record', a.ats, h.ats);
+  if (!rows.length) return '';
+  const open = !!S.openStats[g.id];
+  return '<button class="statbtn" data-stats="' + esc(g.id) + '" aria-expanded="' + open + '">' + CHART +
+    '<span class="lbl">' + (open ? 'Hide Matchup Stats' : 'Show Matchup Stats') + '</span>' + CHART + '</button>' +
+    (open ? '<table class="cmp"><thead><tr><th></th><th>' + esc(a.abbr || a.name) + '</th><th>' + esc(h.abbr || h.name) + '</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' : '');
+}
+function logo(t) {
+  return t.logo && /^https:\/\/a\.espncdn\.com\//.test(t.logo)
+    ? '<img class="lg" src="' + esc(t.logo) + '" alt="" loading="lazy">' : '<span class="lg blank"></span>';
+}
+function teamRow(t, score, cls) {
+  const open = t.id ? ' data-team="' + esc(t.id) + '" data-abbr="' + esc(t.abbr || '') + '"' : '';
+  return '<div class="team ' + cls + '"><span class="rk">' + (t.ap ? esc(t.ap) : '') + '</span>' +
+    (t.id ? '<button type="button" class="tlogo"' + open + ' aria-label="' + esc(t.name) + ' schedule">' + logo(t) + '</button>' : logo(t)) +
+    '<span class="nm">' + (t.id ? '<button type="button" class="tname"' + open + '>' + esc(t.name) + '</button>' : '<b>' + esc(t.name) + '</b>') + recLine(t) + '</span>' +
+    '<span class="sc num">' + (score ?? '') + '</span></div>';
+}
+// Taking the favorite to cover while taking the underdog to win outright can't both happen.
+function favorite(g) { return !hasLine(g) || !hasMl(g) || g.spread === 0 ? null : g.spread < 0 ? 'home' : 'away'; }
+function conflicts(g, type, side, cur) {
+  const fav = favorite(g);
+  if (!fav || type !== 'su' || cur.su?.[g.id] === side) return false;
+  return cur.ats?.[g.id] === fav && side !== fav;
+}
+function conflictMsg(g) {
+  const fav = favorite(g), dog = fav === 'home' ? 'away' : 'home';
+  const f = g[fav].abbr || g[fav].name, d = g[dog].abbr || g[dog].name;
+  return "You can't take " + f + ' ' + line(fav === 'home' ? g.spread : -g.spread) + ' and ' + d + ' to win outright: if ' + d + ' wins, ' + f + " can't cover.";
+}
+const LOCK = '<svg class="lock" viewBox="0 0 24 24" role="img" aria-label="Locked"><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="4.5" y="10" width="15" height="11" rx="2.5" fill="currentColor"/></svg>';
+// No line for this pick: grayed-out boxes with a padlock where the odds would be.
+function naBtns(a, h, why) {
+  const b = t => '<button class="lk na" disabled aria-label="' + esc(t) + ': ' + why + '" title="' + why + '">' + esc(t) + ' ' + LOCK + '</button>';
+  return b(a) + b(h);
+}
+function pickBtn(g, type, side, label, mine, locked) {
+  const on = mine === side;
+  let cls = '';
+  if (g.status === 'final') { const o = outcome(g, type); cls = o === 'push' ? 'lk' : (o === side ? 'ok' : 'no'); }
+  else if (locked) cls = 'lk';
+  else if (conflicts(g, type, side, picksFor(S.uid, S.date))) cls = 'blocked';
+  return '<button data-g="' + esc(g.id) + '" data-t="' + type + '" data-s="' + side + '" aria-pressed="' + on + '" class="' + cls + '"' +
+    (locked || !S.players[S.uid] ? ' disabled' : '') + '>' + esc(label) + '</button>';
+}
+
+// After tipoff: who picked each side (under the matching button) and who skipped.
+function whoRow(g, type, r) {
+  if (!r) return '';
+  const o = g.status === 'final' ? outcome(g, type) : null;
+  const me = S.players[S.uid]?.name;
+  const side = s => '<div class="' + (o && o !== 'push' ? (o === s ? 'w' : 'x') : '') + '">' +
+    (r[s].length ? r[s].map(n => '<span class="chip' + (n === me ? ' you' : '') + '">' + esc(n) + '</span>').join('') : '<span class="none">No One</span>') + '</div>';
+  return '<div class="who"><span></span>' + side('away') + side('home') + '</div>';
+}
+function skippedLine(rv) {
+  if (!rv) return '';
+  const parts = [['ats', 'Spread'], ['su', 'Moneyline']].filter(([t]) => rv[t]?.skip.length)
+    .map(([t, label]) => label + ': ' + rv[t].skip.map(esc).join(', '));
+  return parts.length ? '<div class="skipped"><b>Skipped</b> &middot; ' + parts.join(' &middot; ') + '</div>' : '';
+}
+
+// ---------- filters ----------
+const FILTERS = 'ncaab-competition-filters';
+S.filter = {show: 'all', top25: false, ml: false, spread: false};
+try { Object.assign(S.filter, JSON.parse(localStorage.getItem(FILTERS) || '{}')); } catch (e) {}
+function passes(g, mine) {
+  const f = S.filter;
+  if (f.top25 && !g.away.ap && !g.home.ap) return false;
+  if (f.ml && !hasMl(g)) return false;
+  if (f.spread && !hasLine(g)) return false;
+  if (S.players[S.uid] && f.show === 'mine' && !mine.ats?.[g.id] && !mine.su?.[g.id]) return false;
+  if (S.players[S.uid] && f.show === 'open' && !((hasLine(g) && !mine.ats?.[g.id]) || (hasMl(g) && !mine.su?.[g.id]))) return false;
+  return true;
+}
+function renderFilters(show) {
+  $('filters').classList.toggle('hide', !show);
+  const signedIn = !!S.players[S.uid];
+  $('filters').querySelector('.seg').classList.toggle('hide', !signedIn);
+  $('filters').querySelectorAll('[data-show]').forEach(b => b.setAttribute('aria-pressed', S.filter.show === b.dataset.show));
+  $('filters').querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', !!S.filter[b.dataset.f]));
+}
+$('filters').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.show) S.filter.show = b.dataset.show;
+  if (b.dataset.f) S.filter[b.dataset.f] = !S.filter[b.dataset.f];
+  try { localStorage.setItem(FILTERS, JSON.stringify(S.filter)); } catch (e2) {}
+  render();
+});
+
+function renderPicks() {
+  $('dayTitle').textContent = dayLabel(S.date);
+  $('prev').disabled = S.date <= START;
+  const day = S.days[S.date];
+  const games = (day?.games || []).filter(g => g.status !== 'canceled').slice().sort((a, b) => a.tip.localeCompare(b.tip));
+  const mine = picksFor(S.uid, S.date);
+  const done = games.filter(g => hasMl(g) && mine.su?.[g.id]).length + games.filter(g => hasLine(g) && mine.ats?.[g.id]).length;
+  const total = games.filter(hasLine).length + games.filter(hasMl).length;
+  const proj = !!S.proj[S.date];
+  const shown = games.filter(g => passes(g, mine));
+  renderFilters(games.length > 0);
+  $('daySub').textContent = !S.loaded ? 'Loading the slate' : proj
+    ? 'Projected: ' + plural(games.length, 'game') + ', based on the latest NET. The final list, spreads and moneylines post ' + (S.date === today ? 'this' : 'that') + ' morning around 10 AM Eastern, and picks open then.'
+    : games.length ? plural(games.length, 'game') + ', ' + done + ' of ' + total + ' picks made. Times shown in your time zone.' : '';
+  if (proj) $('submitBar').classList.add('hide'); else renderSubmit(games, mine, done, total);
+  if (!S.loaded) { $('slate').innerHTML = ''; return; }
+  if (!games.length) {
+    $('slate').innerHTML = '<p class="empty">' + (S.date >= today
+      ? 'No games posted for this day yet. The slate goes up around 10 AM Eastern.'
+      : 'No eligible games on this day.') + '</p>';
+    return;
+  }
+  if (!shown.length) { $('slate').innerHTML = '<p class="empty">No games match these filters.</p>'; return; }
+  const now = Date.now();
+  const paused = S.liveError && S.date === today ? '<p class="livenote" role="status">Live scores are paused right now (' + esc(S.liveError) +
+    '). Games will still be graded once they finish.</p>' : '';
+  const card = g => {
+    const locked = now >= Date.parse(g.tip) || g.status === 'final' || !!mine.submitted;
+    const fin = g.status === 'final';
+    const aw = fin ? (g.awayScore > g.homeScore ? 'won' : 'lost') : '', hw = fin ? (g.homeScore > g.awayScore ? 'won' : 'lost') : '';
+    const lv = fin ? null : (S.live[S.date] || {})[g.id];
+    const status = fin ? 'Final' : lv ? '<span class="live"><i class="dot"></i>Live &middot; ' + esc(lv.detail) + '</span>'
+      : tipLabel(g.tip) + (proj ? ' &middot; <span class="projtag">Projected</span>' : '');
+    const aShort = g.away.abbr || g.away.name, hShort = g.home.abbr || g.home.name;
+    const rv = (S.reveal[S.date] || {})[g.id];
+    const place = [g.venue, g.city].filter(Boolean).map(esc).join(' &middot; ');
+    const where = place || g.neutral ? '<div class="where">' + (g.neutral ? '<span class="ns">Neutral Site</span>' : '') + place + '</div>' : '';
+    return '<article class="g"><div class="meta"><span>' + status + (g.tv ? ' &middot; ' + esc(g.tv) : fin ? '' : ' &middot; Channel TBD') + '</span></div>' +
+      where + teamRow(g.away, fin ? g.awayScore : lv ? lv.away : null, aw) + teamRow(g.home, fin ? g.homeScore : lv ? lv.home : null, hw) + statsPanel(g) +
+      '<div class="pk"><span>Spread' + (locked && !fin && hasLine(g) ? LOCK : '') + '</span>' + (hasLine(g)
+        ? pickBtn(g, 'ats', 'away', aShort + ' ' + line(-g.spread), mine.ats?.[g.id], locked) + pickBtn(g, 'ats', 'home', hShort + ' ' + line(g.spread), mine.ats?.[g.id], locked)
+        : naBtns(aShort, hShort, proj ? 'Spread Posts Game-Day Morning' : 'No Spread Posted')) + '</div>' + (hasLine(g) ? whoRow(g, 'ats', rv?.ats) : '') +
+      '<div class="pk"><span>Moneyline' + (locked && !fin && hasMl(g) ? LOCK : '') + '</span>' + (hasMl(g)
+        ? pickBtn(g, 'su', 'away', aShort + ' ' + fmtMl(g.ml.away), mine.su?.[g.id], locked) + pickBtn(g, 'su', 'home', hShort + ' ' + fmtMl(g.ml.home), mine.su?.[g.id], locked)
+        : naBtns(aShort, hShort, proj ? 'Moneyline Posts Game-Day Morning' : 'No Moneyline Offered')) + '</div>' + (hasMl(g) ? whoRow(g, 'su', rv?.su) : '') + skippedLine(rv) +
+      (S.note && S.note.id === g.id ? '<p class="cardnote" role="status">' + esc(S.note.text) + '</p>' : '') + '</article>';
+  };
+  // Once games are under way (and until they're all done), group the slate: Live, Upcoming, then Final (folded).
+  const tipped = g => g.status === 'final' || now >= Date.parse(g.tip);
+  const live = shown.filter(g => g.status !== 'final' && now >= Date.parse(g.tip));
+  const upcoming = shown.filter(g => !tipped(g)), final = shown.filter(g => g.status === 'final');
+  const grouped = !proj && games.some(tipped) && !games.every(g => g.status === 'final');
+  const head = (cls, label, list, extra = '') => list.length ? '<h3 class="sec ' + cls + '">' + label + ' <span>(' + list.length + ')</span>' + extra + '</h3>' : '';
+  const body = !grouped ? shown.map(card).join('')
+    : head('live', '<i class="dot"></i>Live', live) + live.map(card).join('') +
+      head('up', 'Upcoming', upcoming) + upcoming.map(card).join('') +
+      (final.length ? '<h3 class="sec fin"><button type="button" class="qtog" id="finToggle" aria-expanded="' + S.showFinal + '">Final <span>(' + final.length + ')</span>' +
+        (S.showFinal ? QMINUS : QPLUS) + '</button></h3>' + (S.showFinal ? final.map(card).join('') : '') : '');
+  $('slate').innerHTML = paused + (shown.length < games.length ? '<p class="showing">Showing ' + shown.length + ' of ' + plural(games.length, 'game') + '</p>' : '') + body;
+}
+
+// "Hayden Young" -> "Hayden Y"; one-word names and "Drew D" stay as they are.
+function shortName(name) {
+  const parts = String(name).trim().split(/\s+/);
+  const short = parts.length < 2 ? parts[0] : parts[0] + ' ' + parts[parts.length - 1][0].toUpperCase();
+  return short.length > 15 ? short.slice(0, 15).trimEnd() + '\u2026' : short;
+}
+
+function renderStandings() {
+  const rows = standings();
+  if (!rows.length) { $('boards').innerHTML = '<p class="empty">No players yet.</p>'; return; }
+  const board = (title, key) => {
+    const list = rows.slice().sort((a, b) => b.rec[key].u - a.rec[key].u || b.rec[key].w - a.rec[key].w || a.name.localeCompare(b.name));
+    return '<div class="board"><h2>' + title + '</h2><table><thead><tr><th>#</th><th>Player</th><th>Record</th><th>Skipped</th><th>Units*</th><th>$*</th></tr></thead><tbody>' +
+      list.map((r, i) => { const x = r.rec[key];
+        return '<tr class="' + (r.uid === S.uid ? 'mine ' : '') + (i === 0 ? 'lead' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(shortName(r.name)) +
+        '</td><td>' + x.w + '-' + x.l + (x.p ? '-' + x.p : '') + '</td><td>' + x.skip + '</td><td class="' + (x.u < 0 ? 'neg' : 'pos') + '">' + fmtU(x.u) +
+        '</td><td class="' + (x.u < 0 ? 'neg' : 'pos') + '">' + fmtD(x.u) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+  };
+  $('boards').innerHTML = board('Combined', 'all') + board('Against The Spread', 'ats') + board('Moneyline', 'su');
+}
+
+function renderSubmit(games, mine, done, total) {
+  const bar = $('submitBar');
+  const open = games.filter(g => Date.now() < Date.parse(g.tip) && g.status !== 'final');
+  const show = S.loaded && S.players[S.uid] && games.length && (mine.submitted || open.length);
+  bar.classList.toggle('hide', !show);
+  if (!show) return;
+  if (mine.submitted) {
+    bar.innerHTML = (open.length ? '<button class="ghost" id="editPicks">Edit Picks</button>' : '') +
+      '<p class="done">Submitted ' + esc(new Date(mine.submitted).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'})) + '</p>';
+  } else if (S.confirming === S.date) {
+    const left = total - done;
+    bar.innerHTML = '<p>Lock in your picks for ' + esc(dayLabel(S.date)) + '? You can unlock them with Edit Picks until each game tips off.' +
+      (left ? ' ' + left + ' pick' + (left === 1 ? ' is' : 's are') + ' still blank (-0.10 units each if left that way).' : '') + '</p>' +
+      '<button class="btn" id="confirmSubmit">Submit Picks</button><button class="ghost" id="cancelSubmit">Keep Editing</button>';
+  } else {
+    bar.innerHTML = '<button class="btn" id="startSubmit">Submit Picks</button><p>' + done + ' of ' + total + ' picks made</p>';
+  }
+}
+$('submitBar').addEventListener('click', e => {
+  const id = e.target.id;
+  if (id === 'startSubmit') { S.confirming = S.date; render(); }
+  else if (id === 'cancelSubmit') { S.confirming = null; render(); }
+  else if (id === 'confirmSubmit' || id === 'editPicks') {
+    const cur = picksFor(S.uid, S.date);
+    S.mine[S.date] = {ats: {...(cur.ats || {})}, su: {...(cur.su || {})}, submitted: id === 'confirmSubmit' ? new Date().toISOString() : null};
+    S.confirming = null;
+    render();
+    pending[S.date] = true;
+    if (!writing[S.date]) flush(S.date);
+  }
+});
+
+// ---------- picking ----------
+const pending = {}, writing = {};
+async function flush(date) {
+  writing[date] = true;
+  while (pending[date]) {
+    pending[date] = false;
+    const p = S.mine[date];
+    let data;
+    try { data = await call('savePicks', S.uid, S.pin, date, p.ats, p.su, !!p.submitted); }
+    catch (error) { msg('Your picks could not be saved: ' + error.message); pending[date] = false; delete S.mine[date]; await load(); break; }
+    if (!pending[date]) { (S.picks[S.uid] ||= {})[date] = data; delete S.mine[date]; render(); }
+  }
+  writing[date] = false;
+}
+$('slate').addEventListener('click', e => {
+  if (e.target.closest('#finToggle')) { S.showFinal = !S.showFinal; render(); return; }
+  if (e.target.closest('[data-team]')) return; // opens the team page (handled below)
+  const gr = e.target.closest('tr[data-group]');
+  if (gr) { S.openGroups[gr.dataset.group] = !S.openGroups[gr.dataset.group]; render(); return; }
+  const sb = e.target.closest('button[data-stats]');
+  if (sb) { S.openStats[sb.dataset.stats] = !S.openStats[sb.dataset.stats]; render(); return; }
+  const b = e.target.closest('button[data-g]');
+  if (!b || b.disabled) return;
+  const g = (S.days[S.date]?.games || []).find(x => String(x.id) === b.dataset.g);
+  const cur = picksFor(S.uid, S.date);
+  if (!g || cur.submitted || Date.now() >= Date.parse(g.tip)) { render(); return; }
+  const next = {ats: {...(cur.ats || {})}, su: {...(cur.su || {})}};
+  const t = b.dataset.t, s = b.dataset.s;
+  if (conflicts(g, t, s, cur)) {
+    S.note = {id: g.id, text: conflictMsg(g)}; render();
+    clearTimeout(S.noteTimer); S.noteTimer = setTimeout(() => { S.note = null; render(); }, 7000);
+    return;
+  }
+  S.note = null;
+  if (next[t][g.id] === s) delete next[t][g.id]; else next[t][g.id] = s;
+  // Taking the favorite to cover means taking the favorite to win, so the moneyline follows.
+  const fav = favorite(g);
+  if (t === 'ats' && fav && next.ats[g.id] === fav && next.su[g.id] !== fav) {
+    next.su[g.id] = fav;
+    S.note = {id: g.id, text: 'Moneyline set to ' + (g[fav].abbr || g[fav].name) + ' to match your spread pick.'};
+    clearTimeout(S.noteTimer); S.noteTimer = setTimeout(() => { S.note = null; render(); }, 5000);
+  }
+  S.mine[S.date] = next;
+  render();
+  pending[S.date] = true;
+  if (!writing[S.date]) flush(S.date);
+});
+
+$('prev').onclick = () => { if (S.date > START) { S.date = addDays(S.date, -1); S.confirming = null; render(); load(); } };
+$('next').onclick = () => { S.date = addDays(S.date, 1); S.confirming = null; render(); load(); };
+for (const v of ['picks', 'standings', 'rules', 'team']) $('tab-' + v).onclick = () => {
+  S.view = v;
+  if (v === 'picks') S.team = null; // the team tab closes when you go back to Picks
+  render(); scrollTo(0, 0);
+};
+
+// ---------- team schedule page ----------
+async function openTeam(id, abbr) {
+  S.team = {id, abbr}; S.view = 'team'; render(); scrollTo(0, 0);
+  if (S.teams[id]) return;
+  try { S.teams[id] = await call('getTeam', id); } catch (err) { S.teams[id] = {error: err.message || String(err)}; }
+  if (S.team && S.team.id === id) { S.team.abbr = S.teams[id].abbr || abbr; render(); }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-team]');
+  if (t) openTeam(t.dataset.team, t.dataset.abbr || '');
+});
+function renderTeam() {
+  const d = S.teams[S.team.id];
+  if (!d) { $('team').innerHTML = '<p class="empty">Loading schedule\u2026</p>'; return; }
+  if (d.error) { $('team').innerHTML = '<p class="empty">The schedule could not be loaded (' + esc(d.error) + '). Try again in a minute.</p>'; return; }
+  const sub = [d.record, d.standing, d.net ? 'NET ' + d.net : ''].filter(Boolean).map(esc).join(SEP);
+  const row = g => {
+    const when = new Date(g.tip).toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'});
+    const where = g.site === 'H' ? 'vs' : g.site === 'A' ? 'at' : 'vs';
+    const right = g.result ? '<span class="res ' + (g.result === 'W' ? 'w' : 'l') + '">' + g.result + '</span> <span class="num">' + esc(g.score) + '</span>'
+      : g.state === 'in' ? '<span class="live"><i class="dot"></i>Live</span>'
+      : esc(new Date(g.tip).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}));
+    // Second line: this team's spread and whether it covered (games on our slate); earlier games show N/A.
+    const spread = g.line === undefined ? (g.result ? '<span class="ats na">Spread N/A</span>' : '')
+      : '<span class="ats">Spread ' + line(g.line) + (g.ats ? ' &middot; <b class="' + g.ats + '">' +
+        {covered: 'Covered', missed: 'Not Covered', push: 'Push'}[g.ats] + '</b>' : '') + '</span>';
+    return '<li><span class="when">' + esc(when) + '</span><span class="opp">' + where + ' ' +
+      '<button type="button" class="tname" data-team="' + esc(g.opp.id) + '" data-abbr="' + esc(g.opp.abbr || '') + '">' +
+      (g.opp.rank ? '<span class="orank">#' + esc(g.opp.rank) + '</span> ' : '') + esc(g.opp.name) + '</button>' +
+      (g.site === 'N' ? ' <span class="ntag">N</span>' : '') + '</span><span class="out">' + right + '</span>' + spread + '</li>';
+  };
+  $('team').innerHTML = '<div class="thead">' + logo(d) + '<div><h2>' + esc(d.name) + '</h2><p>' + sub + '</p>' +
+    (d.coach ? '<p>Head Coach: ' + esc(d.coach) + '</p>' : '') + '</div></div>' +
+    '<h3>Schedule</h3><ul class="sched">' + d.games.map(row).join('') + '</ul>';
+}
+
+// ---------- player ----------
+const STORE = 'ncaab-competition-player';
+// Some phone browsers block storage inside embedded pages; then players just sign in again each visit.
+function remember() { try { localStorage.setItem(STORE, JSON.stringify({id: S.uid, pin: S.pin})); } catch (e) {} }
+function forget() { try { localStorage.removeItem(STORE); } catch (e) {} S.uid = null; S.pin = null; S.mine = {}; }
+// Join League (new name) or Log In (existing name). Phones that have signed in before open on Log In.
+const KNOWN = 'ncaab-competition-known';
+function setMode(mode) {
+  S.mode = mode;
+  $('modeJoin').setAttribute('aria-selected', mode === 'join');
+  $('modeLogin').setAttribute('aria-selected', mode === 'login');
+  $('joinBtn').textContent = mode === 'join' ? 'Join League' : 'Log In';
+  $('joinHelp').textContent = mode === 'join'
+    ? 'New here? Pick a name for the standings and a 4-digit PIN.'
+    : 'Already joined? Enter your name and PIN. Works on any phone or computer.';
+}
+$('modeJoin').onclick = () => setMode('join');
+$('modeLogin').onclick = () => setMode('login');
+let known = null;
+try { known = localStorage.getItem(KNOWN); } catch (e) {}
+setMode(known ? 'login' : 'join');
+if (known) $('joinName').value = known;
+$('joinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('joinName').value.trim(), pin = $('joinPin').value.trim();
+  let data;
+  try { data = await call(S.mode === 'join' ? 'joinLeague' : 'logIn', name, pin); } catch (error) { msg(error.message); return; }
+  try { localStorage.setItem(KNOWN, name); } catch (e) {}
+  S.uid = data; S.pin = pin; remember(); msg(''); $('joinPin').value = '';
+  await load();
+});
+$('me').addEventListener('click', e => {
+  if (e.target.id === 'switch') { forget(); $('account').classList.add('hide'); render(); }
+  if (e.target.id === 'acct') {
+    $('acctName').value = S.players[S.uid].name; $('acctPin').value = ''; $('acctNewPin').value = '';
+    renderReminder();
+    $('account').classList.remove('hide'); render(); $('account').scrollIntoView({block: 'start'});
+  }
+});
+$('acctClose').onclick = () => { $('account').classList.add('hide'); render(); };
+
+// ---------- daily reminder ----------
+function renderReminder() {
+  const on = S.reminder?.state === 'on';
+  $('remHelp').innerHTML = on
+    ? '<span class="pill on">On</span>Sending to ' + esc(S.reminder.to) + ' around 11 AM Eastern on days you still have picks to make.'
+    : '<span class="pill">Off</span>Get one email around 11 AM Eastern on days you still have picks to make.';
+  $('remEmail').value = '';
+  $('remEmail').placeholder = on ? 'New email address' : 'you@example.com';
+  $('remSave').textContent = on ? 'Save' : 'Turn On';
+  $('remOff').classList.toggle('hide', !on);
+}
+async function saveReminder(email) {
+  try { S.reminder = await call('setReminder', S.uid, S.pin, email); } catch (error) { msg(error.message); return false; }
+  msg(S.reminder.state === 'on' ? 'Reminders on. Watch for an email around 11 AM Eastern on days you have picks left.' : email === '' && $('account').classList.contains('hide') ? '' : 'Reminders off.');
+  renderReminder(); render();
+  return true;
+}
+$('remForm').addEventListener('submit', e => { e.preventDefault(); saveReminder($('remEmail').value.trim()); });
+$('remOff').onclick = () => saveReminder('');
+$('offerForm').addEventListener('submit', e => { e.preventDefault(); saveReminder($('offerEmail').value.trim()); });
+$('offerNo').onclick = () => { $('offer').classList.add('hide'); saveReminder(''); };
+$('acctForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pin = $('acctPin').value.trim(), name = $('acctName').value.trim(), newPin = $('acctNewPin').value.trim();
+  try { await call('updatePlayer', S.uid, pin, name, newPin); } catch (error) { msg(error.message); return; }
+  if (newPin) { S.pin = newPin; remember(); }
+  $('account').classList.add('hide');
+  msg('Saved. ' + (newPin ? 'Use your new PIN next time you sign in.' : ''));
+  await load();
+});
+
+// ---------- data ----------
+// Served by Apps Script, the page calls the server directly. As the home-screen app (GitHub Pages) it sends the same
+// request to the web app's /exec link (doPost). text/plain keeps it a simple request, so the browser allows it.
+const API_URL = 'https://script.google.com/macros/s/AKfycbyhHuTKpaNdzXerU2xtgDWRIu7aV2Ty3YuFflRXAAUqOM4MN0GxUPMxQXs4nwpE0Isa/exec';
+const call = (fn, ...args) => window.google?.script?.run
+  ? new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args))
+  : fetch(API_URL, {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify({fn, args})})
+    .then(r => { if (!r.ok) throw new Error('The server returned ' + r.status); return r.json(); })
+    .then(r => { if ('error' in r) throw new Error(r.error); return r.ok; });
+
+let loadSeq = 0;
+async function load() {
+  const seq = ++loadSeq, date = S.date;
+  try {
+    const st = await call('getState', date, S.uid);
+    if (seq !== loadSeq) return;
+    S.days[date] = {date, games: st.games};
+    S.reveal[date] = st.reveal || {};
+    S.live[date] = st.live || {};
+    S.liveError = st.liveError || null;
+    S.proj[date] = !!st.projected;
+    S.players = Object.fromEntries(st.players.map(p => [p.id, p]));
+    S.standings = st.standings;
+    S.reminder = st.reminder;
+    if (S.uid && !S.players[S.uid]) forget();
+    else if (S.uid && st.picks) (S.picks[S.uid] ||= {})[date] = st.picks;
+    if ($('msg').textContent.startsWith('The league data')) msg('');
+  } catch (err) {
+    if (seq !== loadSeq) return;
+    msg('The league data could not be loaded: ' + (err.message || err));
+  }
+  S.loaded = true;
+  render();
+}
+
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+if (saved) { S.uid = saved.id; S.pin = saved.pin; }
+render();
+load();
+setInterval(load, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+addEventListener('resize', () => { clearTimeout(S.resizeTimer); S.resizeTimer = setTimeout(render, 150); });
+}
+</script>
+</body>
+</html>
