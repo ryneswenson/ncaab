@@ -453,7 +453,8 @@ function statsPanel(g) {
   group('kill', 'Kill Shot Data', [
     ['Total', ks(a, 'total'), ks(h, 'total'), by(true)],
     ['Conceded', ks(a, 'conceded'), ks(h, 'conceded'), by(false)],
-    ['Margin/Game', km(a), km(h), by(true)]]);
+    ['Margin/Game', km(a), km(h), by(true)],
+    ['Team Rank', a.miya?.rank && '#' + a.miya.rank, h.miya?.rank && '#' + h.miya.rank, lower]]);
   const game = r => (r.rank ? '#' + r.rank + ' ' + r.abbr : 'Non-D1') + ' (' + r.site + ')'; // (H) Home, (A) Away, (N) Neutral
   const win = t => t.results && (t.results.best ? game(t.results.best) : 'None');
   const loss = t => t.results && (t.results.worst ? game(t.results.worst) : 'None');
@@ -561,11 +562,12 @@ function renderPicks() {
   const proj = !!S.proj[S.date];
   const shown = games.filter(g => passes(g, mine));
   renderFilters(games.length > 0);
-  $('daySub').textContent = !S.loaded ? 'Loading the slate' : proj
+  const loading = !S.loaded || !day; // this day hasn't arrived from the server yet (first open, or just switched days)
+  $('daySub').textContent = loading ? '' : proj
     ? 'Projected: ' + plural(games.length, 'game') + ', based on the latest NET. The final list, spreads and moneylines post ' + (S.date === today ? 'this' : 'that') + ' morning around 10 AM Eastern, and picks open then.'
     : games.length ? plural(games.length, 'game') + ', ' + done + ' of ' + total + ' picks made. Times shown in your time zone.' : '';
   if (proj) $('submitBar').classList.add('hide'); else renderSubmit(games, mine, done, total);
-  if (!S.loaded) { $('slate').innerHTML = ''; return; }
+  if (loading) { $('slate').innerHTML = '<p class="empty">Loading\u2026</p>'; return; }
   if (!games.length) {
     $('slate').innerHTML = '<p class="empty">' + (S.date >= today
       ? 'No games posted for this day yet. The slate goes up around 10 AM Eastern.'
