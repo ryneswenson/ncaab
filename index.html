@@ -61,6 +61,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
       <button role="tab" id="tab-mystats" class="hide" aria-selected="false">My Stats</button>
       <button role="tab" id="tab-rules" aria-selected="false">Rules</button>
       <button role="tab" id="tab-team" class="hide" aria-selected="false"></button>
+      <button role="tab" id="tab-player" class="hide" aria-selected="false"></button>
     </nav>
   </div>
 </header>
@@ -348,6 +349,15 @@ td.pos{color:var(--ok)}td.neg{color:var(--no)}
 .dayrow .dl{font-weight:600;white-space:nowrap}
 .dayrow .dr{margin-left:auto;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dayopen{padding:0 0 16px}
+.facts{display:grid;gap:0;margin:0 0 18px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:2px 12px}
+.fact{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line)}.fact:first-child{border-top:0}
+.fact .fl{color:var(--mute);font-size:13px;font-weight:600;flex:none}
+.fact .fv{margin-left:auto;display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;font-size:14px}
+.fact .fv img{width:24px;height:24px;object-fit:contain;flex:none}
+.fact .fv b{font-weight:700;overflow:hidden;text-overflow:ellipsis}.fact .fv em{font-style:normal;color:var(--mute)}.fact .fv i{font-style:normal;font-weight:600}
+.fact .fv.none{color:var(--mute)}
+@media(max-width:360px){.fact .fv em{display:none}.fact .fl{font-size:12px}}
+button.pname{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .days .dayrow.flat{display:flex;align-items:center;gap:8px;padding:12px 0;min-height:48px}
 .dayrow .qsp{width:1.15em;flex:none}.dayrow.m .rx{color:var(--mute)}
 .dayrow .dr{display:flex;min-width:0;gap:6px;align-items:baseline}.dayrow .rx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -356,6 +366,7 @@ td.pos{color:var(--ok)}td.neg{color:var(--no)}
 @media(max-width:400px){.dayrow .dl{font-size:15px}.days button.dayrow,.days .dayrow.flat{gap:6px}.tile b{font-size:17px}.tile{padding:9px 10px}.splits{font-size:13px}.splits .sr{grid-template-columns:minmax(0,1fr) 5.2em 5.2em;column-gap:6px}.dayrow .dr{font-size:13px}}
 </style>
   <section id="mystats" class="mystats hide"></section>
+  <section id="player" class="mystats hide"></section>
 
   <section id="rules" class="rules hide">
     <h2>The Picks</h2>
@@ -404,7 +415,7 @@ const fmtD = u => (u < 0 ? '-$' : '+$') + Math.round(Math.abs(u) * 100).toLocale
 const today = etDate(new Date());
 const S = {uid: null, pin: null, view: 'picks', date: today < START ? START : today,
   days: {}, players: {}, picks: {}, mine: {}, reveal: {}, live: {}, proj: {}, openStats: {}, openGroups: {}, standings: [], loaded: false,
-  team: null, teams: {}, showFinal: false, myStats: null, openDays: {}, myDay: {}};
+  team: null, teams: {}, showFinal: false, stats: {}, player: null, openDays: {}, myDay: {}};
 
 function msg(text) { const m = $('msg'); m.textContent = text || ''; m.classList.toggle('hide', !text); }
 
@@ -424,18 +435,21 @@ function render() {
   const signedIn = !!(S.uid && S.players[S.uid]);
   if (S.view === 'mystats' && !signedIn) S.view = 'picks';
   $('tab-mystats').classList.toggle('hide', !signedIn);
-  for (const v of ['picks', 'standings', 'mystats', 'rules', 'team']) {
+  for (const v of ['picks', 'standings', 'mystats', 'rules', 'team', 'player']) {
     $(v).classList.toggle('hide', S.view !== v);
     $('tab-' + v).setAttribute('aria-selected', S.view === v);
   }
   $('tab-team').classList.toggle('hide', !S.team);
   if (S.team) $('tab-team').innerHTML = esc(S.team.abbr || 'Team');
+  $('tab-player').classList.toggle('hide', !S.player);
+  if (S.player) $('tab-player').textContent = shortName(S.player.name);
   const joined = S.uid && S.players[S.uid];
   $('me').innerHTML = joined ? 'Playing as <b>' + esc(S.players[S.uid].name) + '</b> <button class="link" id="acct">Account</button><button class="link" id="switch">Switch Player</button>' : '';
   $('join').classList.toggle('hide', !(S.loaded && !joined));
   $('offer').classList.toggle('hide', !(joined && S.view === 'picks' && S.reminder?.state === 'new' && $('account').classList.contains('hide')));
   if (S.view === 'picks') renderPicks(); else if (S.view === 'standings') renderStandings(); else if (S.view === 'team') renderTeam();
-  else if (S.view === 'mystats') renderMyStats();
+  else if (S.view === 'mystats') renderStats($('mystats'), S.uid, 'My Stats');
+  else if (S.view === 'player') renderStats($('player'), S.player.id, shortName(S.player.name) + "'s Stats");
 }
 
 // Line 1: overall record, conference record, NET rank. Line 2: home, away and neutral-site records.
@@ -692,7 +706,7 @@ function renderStandings() {
     const list = rows.slice().sort((a, b) => b.rec[key].u - a.rec[key].u || b.rec[key].w - a.rec[key].w || a.name.localeCompare(b.name));
     return '<div class="board"><h2>' + title + '</h2><table><thead><tr><th>#</th><th>Player</th><th>Record</th><th>Skipped</th><th>Units*</th><th>$*</th></tr></thead><tbody>' +
       list.map((r, i) => { const x = r.rec[key];
-        return '<tr class="' + (r.uid === S.uid ? 'mine ' : '') + (i === 0 ? 'lead' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(shortName(r.name)) +
+        return '<tr class="' + (r.uid === S.uid ? 'mine ' : '') + (i === 0 ? 'lead' : '') + '"><td>' + (i + 1) + '</td><td><button type="button" class="pname" data-player="' + esc(r.uid) + '">' + esc(shortName(r.name)) + '</button>' +
         '</td><td>' + x.w + '-' + x.l + (x.p ? '-' + x.p : '') + '</td><td>' + x.skip + '</td><td class="' + (x.u < 0 ? 'neg' : 'pos') + '">' + fmtU(x.u) +
         '</td><td class="' + (x.u < 0 ? 'neg' : 'pos') + '">' + fmtD(x.u) + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
@@ -784,19 +798,25 @@ $('slate').addEventListener('click', e => {
 
 $('prev').onclick = () => { if (S.date > START) { S.date = addDays(S.date, -1); S.confirming = null; render(); load(); } };
 $('next').onclick = () => { S.date = addDays(S.date, 1); S.confirming = null; render(); load(); };
-for (const v of ['picks', 'standings', 'mystats', 'rules', 'team']) $('tab-' + v).onclick = () => {
+for (const v of ['picks', 'standings', 'mystats', 'rules', 'team', 'player']) $('tab-' + v).onclick = () => {
   S.view = v;
-  if (v === 'picks') S.team = null; // the team tab closes when you go back to Picks
+  if (v === 'picks') { S.team = null; S.player = null; } // the team and player tabs close when you go back to Picks
   render(); scrollTo(0, 0);
-  if (v === 'mystats') loadMyStats();
+  if (v === 'mystats') loadStats(S.uid);
+  if (v === 'player') loadStats(S.player.id);
 };
 
-// ---------- My Stats ----------
-// Signed-in players only. Fetched when the tab opens and again with each once-a-minute refresh while it's open.
-async function loadMyStats() {
-  if (!S.uid) return;
-  try { S.myStats = await call('getMyStats', S.uid, S.pin); } catch (err) { S.myStats = {error: err.message || String(err)}; }
-  if (S.view === 'mystats') render();
+// ---------- My Stats / a player's stats ----------
+// My Stats is your own (signed in); tapping a name in Standings opens anyone's in a tab of their own.
+// Fetched when opened and again with each once-a-minute refresh while open. Only finished games count.
+async function loadStats(id) {
+  if (!id) return;
+  try { S.stats[id] = await call('getStats', id); } catch (err) { S.stats[id] = {error: err.message || String(err)}; }
+  if ((S.view === 'mystats' && id === S.uid) || (S.view === 'player' && S.player?.id === id)) render();
+}
+function openPlayer(id) {
+  if (id === S.uid) { S.view = 'mystats'; render(); scrollTo(0, 0); loadStats(id); return; }
+  S.player = {id, name: S.players[id]?.name || ''}; S.view = 'player'; render(); scrollTo(0, 0); loadStats(id);
 }
 const money = d => { const r = Math.round(d); return (r < 0 ? '-$' : r > 0 ? '+$' : '$') + Math.abs(r).toLocaleString(); };
 const sign = d => Math.round(d) < 0 ? 'neg' : Math.round(d) > 0 ? 'pos' : '';
@@ -815,12 +835,16 @@ const dayLine = d => 'ATS ' + recTxt(d.ats) + ' \u00b7 ML ' + recTxt(d.ml) + (d.
 const dayCells = (txt, d) => '<span class="dr"><span class="rx">' + txt + '</span>' + (d === null ? '' : '<span class="dx ' + sign(d) + '">' + money(d) + '</span>') + '</span>';
 const shortDay = date => { const d = new Date(date + 'T12:00:00Z'); return d.toLocaleDateString('en-US', {weekday: 'short', timeZone: 'UTC'}) + ' ' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
 
-function renderMyStats() {
-  const box = $('mystats'), st = S.myStats;
-  if (!st) { box.innerHTML = '<h2>My Stats</h2><p class="empty">Loading\u2026</p>'; return; }
-  if (st.error) { box.innerHTML = '<h2>My Stats</h2><p class="empty">' + esc(st.error) + '</p>'; return; }
+function renderStats(box, id, title) {
+  const st = S.stats[id];
+  if (!st) { box.innerHTML = '<h2>' + esc(title) + '</h2><p class="empty">Loading\u2026</p>'; return; }
+  if (st.error) { box.innerHTML = '<h2>' + esc(title) + '</h2><p class="empty">' + esc(st.error) + '</p>'; return; }
   const s = st.season, tile = (label, big, small, cls) => '<div class="tile"><span>' + label + '</span><b class="' + (cls || '') + '">' + big + '</b>' + (small || '') + '</div>';
-  box.innerHTML = '<h2>My Stats</h2>' +
+  const fact = (label, f) => '<div class="fact"><span class="fl">' + label + '</span>' + (f
+    ? '<span class="fv">' + (f.logo ? '<img src="' + esc(f.logo) + '" alt="" loading="lazy">' : '') + '<b>' + esc(f.abbr || f.name) + '</b><em>' + recTxt(f) + '</em><i class="' + sign(f.d) + '">' + money(f.d) + '</i></span>'
+    : '<span class="fv none">Not Yet</span>') + '</div>';
+  box.innerHTML = '<h2>' + esc(title) + '</h2>' +
+    '<div class="facts">' + fact('Favorite Conference', st.facts.conf) + fact('Favorite Team', st.facts.team) + fact('Nemesis Team', st.facts.nemesis) + '</div>' +
     '<div class="tiles">' + tile('Total', money(s.d), '', sign(s.d)) +
     tile('ATS', recTxt(s.ats), '<em class="' + sign(s.ats.d) + '">' + money(s.ats.d) + '</em>') +
     tile('ML', recTxt(s.ml), '<em class="' + sign(s.ml.d) + '">' + money(s.ml.d) + '</em>') + '</div>' +
@@ -837,6 +861,8 @@ function renderMyStats() {
     }).join('') + '</ul>' : '<p class="msnote">No finished games yet.</p>');
 }
 document.addEventListener('click', e => {
+  const pn = e.target.closest('[data-player]');
+  if (pn) { openPlayer(pn.dataset.player); return; }
   const b = e.target.closest('.dayrow');
   if (!b) return;
   S.openDays[b.dataset.day] = !S.openDays[b.dataset.day];
@@ -883,7 +909,7 @@ function renderTeam() {
 const STORE = 'ncaab-competition-player';
 // Some phone browsers block storage inside embedded pages; then players just sign in again each visit.
 function remember() { try { localStorage.setItem(STORE, JSON.stringify({id: S.uid, pin: S.pin})); } catch (e) {} }
-function forget() { try { localStorage.removeItem(STORE); } catch (e) {} S.uid = null; S.pin = null; S.mine = {}; S.myStats = null; S.myDay = {}; }
+function forget() { try { localStorage.removeItem(STORE); } catch (e) {} S.uid = null; S.pin = null; S.mine = {}; S.myDay = {}; }
 // Join League (new name) or Log In (existing name). Phones that have signed in before open on Log In.
 const KNOWN = 'ncaab-competition-known';
 function setMode(mode) {
@@ -980,7 +1006,8 @@ async function load() {
     else if (S.uid && st.picks && saveCount === savesBefore && !writing[date]) (S.picks[S.uid] ||= {})[date] = st.picks;
     S.loadedAt = new Date(); // shown next to the Live heading, so a phone that stopped refreshing is easy to spot
     S.myDay[date] = st.myDay || null;
-    if (S.view === 'mystats') loadMyStats();
+    if (S.view === 'mystats') loadStats(S.uid);
+    if (S.view === 'player') loadStats(S.player.id);
     if ($('msg').textContent.startsWith('The league data')) msg('');
   } catch (err) {
     if (seq !== loadSeq) return;
