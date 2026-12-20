@@ -800,7 +800,8 @@ $('prev').onclick = () => { if (S.date > START) { S.date = addDays(S.date, -1); 
 $('next').onclick = () => { S.date = addDays(S.date, 1); S.confirming = null; render(); load(); };
 for (const v of ['picks', 'standings', 'mystats', 'rules', 'team', 'player']) $('tab-' + v).onclick = () => {
   S.view = v;
-  if (v === 'picks') { S.team = null; S.player = null; } // the team and player tabs close when you go back to Picks
+  if (v !== 'team') S.team = null; // a team's schedule tab and a player's stats tab close as soon as you leave them
+  if (v !== 'player') S.player = null;
   render(); scrollTo(0, 0);
   if (v === 'mystats') loadStats(S.uid);
   if (v === 'player') loadStats(S.player.id);
