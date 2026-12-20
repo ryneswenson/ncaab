@@ -44,7 +44,9 @@ header p{margin:2px 0 0;color:#aab2bb;font-size:14px}
 .me b{color:#fff}
 .link{background:none;border:0;color:#aab2bb;text-decoration:underline;padding:8px 4px;min-height:44px;font-size:14px}
 nav{display:flex;gap:4px;margin-top:20px}
-nav button{background:none;border:0;color:#aab2bb;padding:12px 16px;min-height:44px;font-weight:600;border-radius:8px 8px 0 0}
+nav button{background:none;border:0;color:#aab2bb;padding:12px 16px;min-height:44px;font-weight:600;border-radius:8px 8px 0 0;white-space:nowrap;flex-shrink:0}
+nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+@media(max-width:520px){nav button{padding:12px 9px}}@media(max-width:360px){nav{gap:0}nav button{padding:12px 7px;font-size:15px}}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 </style>
 <header>
@@ -56,6 +58,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
     <nav role="tablist">
       <button role="tab" id="tab-picks" aria-selected="true">Picks</button>
       <button role="tab" id="tab-standings" aria-selected="false">Standings</button>
+      <button role="tab" id="tab-mystats" class="hide" aria-selected="false">My Stats</button>
       <button role="tab" id="tab-rules" aria-selected="false">Rules</button>
       <button role="tab" id="tab-team" class="hide" aria-selected="false"></button>
     </nav>
@@ -101,6 +104,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 .sec{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:10px 0 -4px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .sec span{font-weight:600;letter-spacing:0}
 .sec.live{color:var(--ink)}
+.sec .upd{margin-left:auto;font-style:normal;font-weight:500;letter-spacing:0;text-transform:none;font-size:12px;color:var(--mute)}
 .sec .qtog{gap:8px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;min-height:36px;cursor:pointer}
 .teampage{padding:24px 0 48px;max-width:720px}
 .thead{display:flex;align-items:center;gap:16px;margin-bottom:22px}
@@ -273,12 +277,16 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
       <button class="arrow" id="next" aria-label="Next day">&#8250;</button>
     </div>
     <p class="sub" id="daySub"></p>
+    <p class="myday hide" id="myDay"></p>
     <div class="filters hide" id="filters">
       <div class="seg mini" role="group" aria-label="Show">
         <button type="button" data-show="all">All Games</button><button type="button" data-show="mine">My Picks</button><button type="button" data-show="open">Not Picked</button>
       </div>
       <div class="toggles" role="group" aria-label="Only show">
         <button type="button" data-f="top25">Top 25</button><button type="button" data-f="ml">Moneyline</button><button type="button" data-f="spread">Spread</button>
+      </div>
+      <div class="toggles hide" id="resultFilter" role="group" aria-label="Only my">
+        <button type="button" data-r="won">Won</button><button type="button" data-r="lost">Lost</button>
       </div>
     </div>
     <div class="submit hide" id="submitBar"></div>
@@ -313,6 +321,42 @@ td.pos{color:var(--ok)}td.neg{color:var(--no)}
 .rules p,.rules li{color:var(--ink)}
 .rules ul{padding-left:20px}
 </style>
+<style>
+.myday{margin:-8px 0 16px;font-size:14px;color:var(--ink)}
+.myday b{font-weight:600}.myday .m{color:var(--mute)}
+.mystats{max-width:680px;margin:24px 0 48px}
+.mystats h2{font-size:30px;margin:0 0 12px;line-height:1.05}
+.mystats h3{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:28px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.tile span{display:block;font-size:12px;color:var(--mute)}
+.tile b{display:block;font-size:20px;font-weight:700;white-space:nowrap}
+.tile em{font-style:normal;font-size:13px;font-weight:600}
+.pos{color:var(--ok)}.neg{color:var(--no)}
+.msnote{font-size:13px;color:var(--mute);margin:8px 0 0}
+.splits{font-size:14px}
+.splits .sr{display:grid;grid-template-columns:minmax(0,1fr) 5.6em 5.6em;column-gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.splits .sr>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.splits .c{text-align:right;line-height:1.25;white-space:nowrap}
+.splits .c b{display:block;font-weight:600}.splits .c i{display:block;font-style:normal;font-size:12px;font-weight:600}
+.splits .c.none{color:var(--mute)}
+.splits .hd{border-top:0;padding:0 0 2px;color:var(--mute);font-size:12px;font-weight:600}
+.splits .grp{display:block;border-top:0;padding:14px 0 4px;color:var(--mute);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.days{list-style:none;margin:0;padding:0}
+.days>li{border-top:1px solid var(--line)}
+.days button.dayrow{display:flex;width:100%;align-items:center;gap:8px;background:none;border:0;color:var(--ink);padding:12px 0;min-height:48px;font:inherit;text-align:left;cursor:pointer}
+.dayrow .dl{font-weight:600;white-space:nowrap}
+.dayrow .dr{margin-left:auto;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dayopen{padding:0 0 16px}
+.days .dayrow.flat{display:flex;align-items:center;gap:8px;padding:12px 0;min-height:48px}
+.dayrow .qsp{width:1.15em;flex:none}.dayrow.m .rx{color:var(--mute)}
+.dayrow .dr{display:flex;min-width:0;gap:6px;align-items:baseline}.dayrow .rx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dayrow .dx{flex:none;font-weight:600}
+@media(max-width:340px){.dayrow .dl{font-size:14px!important}.dayrow .dr{font-size:12.5px!important}}
+@media(max-width:400px){.dayrow .dl{font-size:15px}.days button.dayrow,.days .dayrow.flat{gap:6px}.tile b{font-size:17px}.tile{padding:9px 10px}.splits{font-size:13px}.splits .sr{grid-template-columns:minmax(0,1fr) 5.2em 5.2em;column-gap:6px}.dayrow .dr{font-size:13px}}
+</style>
+  <section id="mystats" class="mystats hide"></section>
+
   <section id="rules" class="rules hide">
     <h2>The Picks</h2>
     <p>Every eligible game gets two picks: one against the spread and one on the moneyline. Each pick is treated as a hypothetical $100 bet, and the standings track units won or lost (1 unit = $100). Spread and Moneyline each have their own standings, and Combined adds them together.</p>
@@ -360,7 +404,7 @@ const fmtD = u => (u < 0 ? '-$' : '+$') + Math.round(Math.abs(u) * 100).toLocale
 const today = etDate(new Date());
 const S = {uid: null, pin: null, view: 'picks', date: today < START ? START : today,
   days: {}, players: {}, picks: {}, mine: {}, reveal: {}, live: {}, proj: {}, openStats: {}, openGroups: {}, standings: [], loaded: false,
-  team: null, teams: {}, showFinal: false};
+  team: null, teams: {}, showFinal: false, myStats: null, openDays: {}, myDay: {}};
 
 function msg(text) { const m = $('msg'); m.textContent = text || ''; m.classList.toggle('hide', !text); }
 
@@ -377,7 +421,10 @@ function standings() {
 
 // ---------- rendering ----------
 function render() {
-  for (const v of ['picks', 'standings', 'rules', 'team']) {
+  const signedIn = !!(S.uid && S.players[S.uid]);
+  if (S.view === 'mystats' && !signedIn) S.view = 'picks';
+  $('tab-mystats').classList.toggle('hide', !signedIn);
+  for (const v of ['picks', 'standings', 'mystats', 'rules', 'team']) {
     $(v).classList.toggle('hide', S.view !== v);
     $('tab-' + v).setAttribute('aria-selected', S.view === v);
   }
@@ -388,6 +435,7 @@ function render() {
   $('join').classList.toggle('hide', !(S.loaded && !joined));
   $('offer').classList.toggle('hide', !(joined && S.view === 'picks' && S.reminder?.state === 'new' && $('account').classList.contains('hide')));
   if (S.view === 'picks') renderPicks(); else if (S.view === 'standings') renderStandings(); else if (S.view === 'team') renderTeam();
+  else if (S.view === 'mystats') renderMyStats();
 }
 
 // Line 1: overall record, conference record, NET rank. Line 2: home, away and neutral-site records.
@@ -524,7 +572,7 @@ function skippedLine(rv) {
 
 // ---------- filters ----------
 const FILTERS = 'ncaab-competition-filters';
-S.filter = {show: 'all', top25: false, ml: false, spread: false};
+S.filter = {show: 'all', top25: false, ml: false, spread: false, result: ''};
 try { Object.assign(S.filter, JSON.parse(localStorage.getItem(FILTERS) || '{}')); } catch (e) {}
 function passes(g, mine) {
   const f = S.filter;
@@ -532,6 +580,14 @@ function passes(g, mine) {
   if (f.ml && !hasMl(g)) return false;
   if (f.spread && !hasLine(g)) return false;
   if (S.players[S.uid] && f.show === 'mine' && !mine.ats?.[g.id] && !mine.su?.[g.id]) return false;
+  // Won / Lost (only offered with My Picks): a finished game where at least one of your picks won / lost.
+  // A game you split (won one, lost the other) shows under both; unfinished games show under neither.
+  if (S.players[S.uid] && f.show === 'mine' && f.result) {
+    if (g.status !== 'final') return false;
+    const res = [['ats', hasLine(g)], ['su', hasMl(g)]].filter(([t, on]) => on && mine[t]?.[g.id])
+      .map(([t]) => { const o = outcome(g, t); return o === 'push' ? 'push' : o === mine[t][g.id] ? 'won' : 'lost'; });
+    if (!res.includes(f.result)) return false;
+  }
   if (S.players[S.uid] && f.show === 'open' && !((hasLine(g) && !mine.ats?.[g.id]) || (hasMl(g) && !mine.su?.[g.id]))) return false;
   return true;
 }
@@ -541,12 +597,16 @@ function renderFilters(show) {
   $('filters').querySelector('.seg').classList.toggle('hide', !signedIn);
   $('filters').querySelectorAll('[data-show]').forEach(b => b.setAttribute('aria-pressed', S.filter.show === b.dataset.show));
   $('filters').querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', !!S.filter[b.dataset.f]));
+  $('resultFilter').classList.toggle('hide', !(signedIn && S.filter.show === 'mine'));
+  $('resultFilter').querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', S.filter.result === b.dataset.r));
 }
 $('filters').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.show) S.filter.show = b.dataset.show;
   if (b.dataset.f) S.filter[b.dataset.f] = !S.filter[b.dataset.f];
+  if (b.dataset.r) S.filter.result = S.filter.result === b.dataset.r ? '' : b.dataset.r; // tap again to clear
+  if (b.dataset.show && b.dataset.show !== 'mine') S.filter.result = ''; // Won/Lost belong to My Picks only
   try { localStorage.setItem(FILTERS, JSON.stringify(S.filter)); } catch (e2) {}
   render();
 });
@@ -567,6 +627,10 @@ function renderPicks() {
     ? 'Projected: ' + plural(games.length, 'game') + ', based on the latest NET. The final list, spreads and moneylines post ' + (S.date === today ? 'this' : 'that') + ' morning around 10 AM Eastern, and picks open then.'
     : games.length ? plural(games.length, 'game') + ', ' + done + ' of ' + total + ' picks made. Times shown in your time zone.' : '';
   if (proj) $('submitBar').classList.add('hide'); else renderSubmit(games, mine, done, total);
+  const md = !loading && !proj && S.uid && S.players[S.uid] ? S.myDay[S.date] : null;
+  const mdShow = md && md.ats.w + md.ats.l + md.ats.p + md.ml.w + md.ml.l + md.skip + md.pending > 0;
+  $('myDay').classList.toggle('hide', !mdShow);
+  if (mdShow) $('myDay').innerHTML = '<b>Your day:</b> ' + dayLine(md) + (md.pending ? ' <span class="m">\u00b7 ' + md.pending + ' still to play</span>' : '');
   if (loading) { $('slate').innerHTML = '<p class="empty">Loading\u2026</p>'; return; }
   if (!games.length) {
     $('slate').innerHTML = '<p class="empty">' + (S.date >= today
@@ -606,7 +670,8 @@ function renderPicks() {
   const grouped = !proj && games.some(tipped) && !games.every(g => g.status === 'final');
   const head = (cls, label, list, extra = '') => list.length ? '<h3 class="sec ' + cls + '">' + label + ' <span>(' + list.length + ')</span>' + extra + '</h3>' : '';
   const body = !grouped ? shown.map(card).join('')
-    : head('live', '<i class="dot"></i>Live', live) + live.map(card).join('') +
+    : head('live', '<i class="dot"></i>Live', live, S.loadedAt ? '<em class="upd">Updated ' +
+        S.loadedAt.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'}) + '</em>' : '') + live.map(card).join('') +
       head('up', 'Upcoming', upcoming) + upcoming.map(card).join('') +
       (final.length ? '<h3 class="sec fin"><button type="button" class="qtog" id="finToggle" aria-expanded="' + S.showFinal + '">Final <span>(' + final.length + ')</span>' +
         (S.showFinal ? QMINUS : QPLUS) + '</button></h3>' + (S.showFinal ? final.map(card).join('') : '') : '');
@@ -669,6 +734,7 @@ $('submitBar').addEventListener('click', e => {
 
 // ---------- picking ----------
 const pending = {}, writing = {};
+let saveCount = 0; // finished saves, so a slower page refresh can't put older picks back on screen
 async function flush(date) {
   writing[date] = true;
   while (pending[date]) {
@@ -677,6 +743,7 @@ async function flush(date) {
     let data;
     try { data = await call('savePicks', S.uid, S.pin, date, p.ats, p.su, !!p.submitted); }
     catch (error) { msg('Your picks could not be saved: ' + error.message); pending[date] = false; delete S.mine[date]; await load(); break; }
+    saveCount++;
     if (!pending[date]) { (S.picks[S.uid] ||= {})[date] = data; delete S.mine[date]; render(); }
   }
   writing[date] = false;
@@ -717,11 +784,64 @@ $('slate').addEventListener('click', e => {
 
 $('prev').onclick = () => { if (S.date > START) { S.date = addDays(S.date, -1); S.confirming = null; render(); load(); } };
 $('next').onclick = () => { S.date = addDays(S.date, 1); S.confirming = null; render(); load(); };
-for (const v of ['picks', 'standings', 'rules', 'team']) $('tab-' + v).onclick = () => {
+for (const v of ['picks', 'standings', 'mystats', 'rules', 'team']) $('tab-' + v).onclick = () => {
   S.view = v;
   if (v === 'picks') S.team = null; // the team tab closes when you go back to Picks
   render(); scrollTo(0, 0);
+  if (v === 'mystats') loadMyStats();
 };
+
+// ---------- My Stats ----------
+// Signed-in players only. Fetched when the tab opens and again with each once-a-minute refresh while it's open.
+async function loadMyStats() {
+  if (!S.uid) return;
+  try { S.myStats = await call('getMyStats', S.uid, S.pin); } catch (err) { S.myStats = {error: err.message || String(err)}; }
+  if (S.view === 'mystats') render();
+}
+const money = d => { const r = Math.round(d); return (r < 0 ? '-$' : r > 0 ? '+$' : '$') + Math.abs(r).toLocaleString(); };
+const sign = d => Math.round(d) < 0 ? 'neg' : Math.round(d) > 0 ? 'pos' : '';
+const recTxt = r => r.w + '-' + r.l + (r.p ? '-' + r.p : '');
+const recCell = r => r.w + r.l + r.p ? '<span class="c"><b>' + recTxt(r) + '</b><i class="' + sign(r.d) + '">' + money(r.d) + '</i></span>' : '<span class="c none">\u2013</span>';
+const SPLIT_GROUPS = [
+  ['Where', [['home', 'Home'], ['away', 'Away'], ['neutral', 'Neutral']]],
+  ['Conference Matchups', [['p5', 'P5'], ['nonp5', 'Non-P5'], ['conf', 'Conference Game']]],
+  ['Top 25 Matchups', [['ap25', 'Both AP Top 25'], ['net25', 'Both NET Top 25']]],
+  ['Line', [['fav', 'Favorite'], ['dog', 'Underdog']]]];
+const splitsTable = sp => '<div class="splits"><div class="sr hd"><span></span><span class="c">ATS</span><span class="c">ML</span></div>' +
+  SPLIT_GROUPS.map(([title, rows]) => '<div class="grp">' + title + '</div>' +
+    rows.map(([k, label]) => '<div class="sr"><span>' + label + '</span>' + recCell(sp[k].ats) + recCell(sp[k].ml) + '</div>').join('')).join('') + '</div>';
+const dayLine = d => 'ATS ' + recTxt(d.ats) + ' \u00b7 ML ' + recTxt(d.ml) + (d.skip ? ' \u00b7 Skip ' + d.skip : '') + ' \u00b7 <span class="' + sign(d.d) + '">' + money(d.d) + '</span>';
+// By Day rows: the records may shorten with "…" on a narrow phone, the dollars never do.
+const dayCells = (txt, d) => '<span class="dr"><span class="rx">' + txt + '</span>' + (d === null ? '' : '<span class="dx ' + sign(d) + '">' + money(d) + '</span>') + '</span>';
+const shortDay = date => { const d = new Date(date + 'T12:00:00Z'); return d.toLocaleDateString('en-US', {weekday: 'short', timeZone: 'UTC'}) + ' ' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
+
+function renderMyStats() {
+  const box = $('mystats'), st = S.myStats;
+  if (!st) { box.innerHTML = '<h2>My Stats</h2><p class="empty">Loading\u2026</p>'; return; }
+  if (st.error) { box.innerHTML = '<h2>My Stats</h2><p class="empty">' + esc(st.error) + '</p>'; return; }
+  const s = st.season, tile = (label, big, small, cls) => '<div class="tile"><span>' + label + '</span><b class="' + (cls || '') + '">' + big + '</b>' + (small || '') + '</div>';
+  box.innerHTML = '<h2>My Stats</h2>' +
+    '<div class="tiles">' + tile('Total', money(s.d), '', sign(s.d)) +
+    tile('ATS', recTxt(s.ats), '<em class="' + sign(s.ats.d) + '">' + money(s.ats.d) + '</em>') +
+    tile('ML', recTxt(s.ml), '<em class="' + sign(s.ml.d) + '">' + money(s.ml.d) + '</em>') + '</div>' +
+    '<h3>Season Splits</h3>' + splitsTable(s.splits) +
+    '<h3>By Day</h3>' + (st.days.length ? '<ul class="days">' + st.days.map(d => {
+      // A day with no games, or one where you made no picks at all, is a single line that doesn't open.
+      if (d.noGames) return '<li><div class="dayrow flat m"><span class="qsp"></span><span class="dl">' + shortDay(d.date) + '</span>' + dayCells('No Games Played', null) + '</div></li>';
+      if (!(d.ats.w + d.ats.l + d.ats.p + d.ml.w + d.ml.l)) return '<li><div class="dayrow flat"><span class="qsp"></span><span class="dl">' + shortDay(d.date) +
+        '</span>' + dayCells('No Picks Made', d.d) + '</div></li>';
+      const open = !!S.openDays[d.date];
+      return '<li><button type="button" class="dayrow" data-day="' + d.date + '" aria-expanded="' + open + '">' + (open ? QMINUS : QPLUS) +
+        '<span class="dl">' + shortDay(d.date) + '</span>' + dayCells('ATS ' + recTxt(d.ats) + ' \u00b7 ML ' + recTxt(d.ml) + (d.skip ? ' \u00b7 Skip ' + d.skip : ''), d.d) + '</button>' +
+        (open ? '<div class="dayopen">' + splitsTable(d.splits) + '</div>' : '') + '</li>';
+    }).join('') + '</ul>' : '<p class="msnote">No finished games yet.</p>');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.dayrow');
+  if (!b) return;
+  S.openDays[b.dataset.day] = !S.openDays[b.dataset.day];
+  render();
+});
 
 // ---------- team schedule page ----------
 async function openTeam(id, abbr) {
@@ -763,7 +883,7 @@ function renderTeam() {
 const STORE = 'ncaab-competition-player';
 // Some phone browsers block storage inside embedded pages; then players just sign in again each visit.
 function remember() { try { localStorage.setItem(STORE, JSON.stringify({id: S.uid, pin: S.pin})); } catch (e) {} }
-function forget() { try { localStorage.removeItem(STORE); } catch (e) {} S.uid = null; S.pin = null; S.mine = {}; }
+function forget() { try { localStorage.removeItem(STORE); } catch (e) {} S.uid = null; S.pin = null; S.mine = {}; S.myStats = null; S.myDay = {}; }
 // Join League (new name) or Log In (existing name). Phones that have signed in before open on Log In.
 const KNOWN = 'ncaab-competition-known';
 function setMode(mode) {
@@ -843,7 +963,7 @@ const call = (fn, ...args) => window.google?.script?.run
 
 let loadSeq = 0;
 async function load() {
-  const seq = ++loadSeq, date = S.date;
+  const seq = ++loadSeq, date = S.date, savesBefore = saveCount;
   try {
     const st = await call('getState', date, S.uid);
     if (seq !== loadSeq) return;
@@ -856,7 +976,11 @@ async function load() {
     S.standings = st.standings;
     S.reminder = st.reminder;
     if (S.uid && !S.players[S.uid]) forget();
-    else if (S.uid && st.picks) (S.picks[S.uid] ||= {})[date] = st.picks;
+    // A save that finished while this request was out is newer than the picks it brings back, so those are ignored.
+    else if (S.uid && st.picks && saveCount === savesBefore && !writing[date]) (S.picks[S.uid] ||= {})[date] = st.picks;
+    S.loadedAt = new Date(); // shown next to the Live heading, so a phone that stopped refreshing is easy to spot
+    S.myDay[date] = st.myDay || null;
+    if (S.view === 'mystats') loadMyStats();
     if ($('msg').textContent.startsWith('The league data')) msg('');
   } catch (err) {
     if (seq !== loadSeq) return;
@@ -872,7 +996,13 @@ if (saved) { S.uid = saved.id; S.pin = saved.pin; }
 render();
 load();
 setInterval(load, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+// Refresh as soon as the page is back in front. iPhone home-screen apps don't always send visibilitychange when
+// reopened, so pageshow and focus are watched too; a refresh started in the last 5 seconds isn't repeated.
+let lastResume = 0;
+const resume = () => { if (document.hidden || Date.now() - lastResume < 5000) return; lastResume = Date.now(); load(); };
+document.addEventListener('visibilitychange', resume);
+window.addEventListener('pageshow', resume);
+window.addEventListener('focus', resume);
 addEventListener('resize', () => { clearTimeout(S.resizeTimer); S.resizeTimer = setTimeout(render, 150); });
 }
 </script>
