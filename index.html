@@ -981,6 +981,8 @@ $('acctForm').addEventListener('submit', async e => {
 // ---------- data ----------
 // Served by Apps Script, the page calls the server directly. As the home-screen app (GitHub Pages) it sends the same
 // request to the web app's /exec link (doPost). text/plain keeps it a simple request, so the browser allows it.
+// This page's version. Changed with every update, so the home-screen app can tell when GitHub has a newer page.
+const BUILD = '20261220150937';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyhHuTKpaNdzXerU2xtgDWRIu7aV2Ty3YuFflRXAAUqOM4MN0GxUPMxQXs4nwpE0Isa/exec';
 const call = (fn, ...args) => window.google?.script?.run
   ? new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args))
@@ -1027,7 +1029,21 @@ setInterval(load, 60000);
 // Refresh as soon as the page is back in front. iPhone home-screen apps don't always send visibilitychange when
 // reopened, so pageshow and focus are watched too; a refresh started in the last 5 seconds isn't repeated.
 let lastResume = 0;
-const resume = () => { if (document.hidden || Date.now() - lastResume < 5000) return; lastResume = Date.now(); load(); };
+const resume = () => { if (document.hidden || Date.now() - lastResume < 5000) return; lastResume = Date.now(); load(); checkForUpdate(); };
+// Home-screen app only (the Apps Script page is always current): phones may keep an old copy of the page for 10+
+// minutes after an update is published. On opening and on returning to the app, ask GitHub for the page with a
+// one-off address that no cache has, and if its BUILD differs, reload onto it.
+let lastCheck = 0;
+async function checkForUpdate() {
+  if (window.google?.script?.run || Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try {
+    const html = await (await fetch('./?check=' + Date.now(), {cache: 'no-store'})).text();
+    const live = (html.match(/const BUILD = '([^']+)'/) || [])[1];
+    if (live && live !== BUILD) location.replace('./?v=' + live);
+  } catch (e) { /* offline: try again next time */ }
+}
+checkForUpdate();
 document.addEventListener('visibilitychange', resume);
 window.addEventListener('pageshow', resume);
 window.addEventListener('focus', resume);
