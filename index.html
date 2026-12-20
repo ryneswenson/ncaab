@@ -279,6 +279,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
     </div>
     <p class="sub" id="daySub"></p>
     <p class="myday hide" id="myDay"></p>
+    <p class="admin hide" id="missing"></p>
     <div class="filters hide" id="filters">
       <div class="seg mini" role="group" aria-label="Show">
         <button type="button" data-show="all">All Games</button><button type="button" data-show="mine">My Picks</button><button type="button" data-show="open">Not Picked</button>
@@ -325,6 +326,7 @@ td.pos{color:var(--ok)}td.neg{color:var(--no)}
 <style>
 .myday{margin:-8px 0 16px;font-size:14px;color:var(--ink)}
 .myday b{font-weight:600}.myday .m{color:var(--mute)}
+.admin{margin:-6px 0 16px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:14px}.admin b{font-weight:600}
 .mystats{max-width:680px;margin:24px 0 48px}
 .mystats h2{font-size:30px;margin:0 0 12px;line-height:1.05}
 .mystats h3{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:28px 0 8px}
@@ -645,6 +647,11 @@ function renderPicks() {
   const mdShow = md && md.ats.w + md.ats.l + md.ats.p + md.ml.w + md.ml.l + md.skip + md.pending > 0;
   $('myDay').classList.toggle('hide', !mdShow);
   if (mdShow) $('myDay').innerHTML = '<b>Your day:</b> ' + dayLine(md) + (md.pending ? ' <span class="m">\u00b7 ' + md.pending + ' still to play</span>' : '');
+  const ms = !loading && S.date === today ? S.missing : null;
+  $('missing').classList.toggle('hide', !(ms && ms.open));
+  if (ms && ms.open) $('missing').innerHTML = ms.error ? esc(ms.error) : ms.names.length
+    ? '<b>No picks yet (' + ms.names.length + '):</b> ' + ms.names.map(n => esc(shortName(n))).join(', ')
+    : '<b>Everyone has made picks.</b>';
   if (loading) { $('slate').innerHTML = '<p class="empty">Loading\u2026</p>'; return; }
   if (!games.length) {
     $('slate').innerHTML = '<p class="empty">' + (S.date >= today
@@ -810,6 +817,12 @@ for (const v of ['picks', 'standings', 'mystats', 'rules', 'team', 'player']) $(
 // ---------- My Stats / a player's stats ----------
 // My Stats is your own (signed in); tapping a name in Standings opens anyone's in a tab of their own.
 // Fetched when opened and again with each once-a-minute refresh while open. Only finished games count.
+// League admin only (the server checks the name and PIN): who hasn't picked yet today, until the first tipoff.
+async function loadMissing(date) {
+  if (!S.admin || date !== today) { S.missing = null; return; }
+  try { S.missing = await call('getMissing', S.uid, S.pin, date); } catch (err) { S.missing = {open: true, error: err.message || String(err)}; }
+  if (S.view === 'picks' && S.date === date) render();
+}
 async function loadStats(id) {
   if (!id) return;
   try { S.stats[id] = await call('getStats', id); } catch (err) { S.stats[id] = {error: err.message || String(err)}; }
@@ -910,7 +923,7 @@ function renderTeam() {
 const STORE = 'ncaab-competition-player';
 // Some phone browsers block storage inside embedded pages; then players just sign in again each visit.
 function remember() { try { localStorage.setItem(STORE, JSON.stringify({id: S.uid, pin: S.pin})); } catch (e) {} }
-function forget() { try { localStorage.removeItem(STORE); } catch (e) {} S.uid = null; S.pin = null; S.mine = {}; S.myDay = {}; }
+function forget() { try { localStorage.removeItem(STORE); } catch (e) {} S.uid = null; S.pin = null; S.mine = {}; S.myDay = {}; S.admin = false; S.missing = null; }
 // Join League (new name) or Log In (existing name). Phones that have signed in before open on Log In.
 const KNOWN = 'ncaab-competition-known';
 function setMode(mode) {
@@ -982,7 +995,7 @@ $('acctForm').addEventListener('submit', async e => {
 // Served by Apps Script, the page calls the server directly. As the home-screen app (GitHub Pages) it sends the same
 // request to the web app's /exec link (doPost). text/plain keeps it a simple request, so the browser allows it.
 // This page's version. Changed with every update, so the home-screen app can tell when GitHub has a newer page.
-const BUILD = '20261220150937';
+const BUILD = '20261220151605';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyhHuTKpaNdzXerU2xtgDWRIu7aV2Ty3YuFflRXAAUqOM4MN0GxUPMxQXs4nwpE0Isa/exec';
 const call = (fn, ...args) => window.google?.script?.run
   ? new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args))
@@ -1009,6 +1022,8 @@ async function load() {
     else if (S.uid && st.picks && saveCount === savesBefore && !writing[date]) (S.picks[S.uid] ||= {})[date] = st.picks;
     S.loadedAt = new Date(); // shown next to the Live heading, so a phone that stopped refreshing is easy to spot
     S.myDay[date] = st.myDay || null;
+    S.admin = !!st.admin;
+    loadMissing(date);
     if (S.view === 'mystats') loadStats(S.uid);
     if (S.view === 'player') loadStats(S.player.id);
     if ($('msg').textContent.startsWith('The league data')) msg('');
