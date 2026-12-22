@@ -351,6 +351,8 @@ td.pos{color:var(--ok)}td.neg{color:var(--no)}
 .dayrow .dl{font-weight:600;white-space:nowrap}
 .dayrow .dr{margin-left:auto;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dayopen{padding:0 0 16px}
+.noskip{display:flex;align-items:baseline;gap:8px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}
+.noskip span{color:var(--mute);font-size:13px;font-weight:600}.noskip b{font-size:17px;font-weight:700}.noskip em{margin-left:auto;font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
 .facts{display:grid;gap:0;margin:0 0 18px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:2px 12px}
 .fact{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line)}.fact:first-child{border-top:0}
 .fact .fl{color:var(--mute);font-size:13px;font-weight:600;flex:none}
@@ -862,6 +864,9 @@ function renderStats(box, id, title) {
     '<div class="tiles">' + tile('Total', money(s.d), '', sign(s.d)) +
     tile('ATS', recTxt(s.ats), '<em class="' + sign(s.ats.d) + '">' + money(s.ats.d) + '</em>') +
     tile('ML', recTxt(s.ml), '<em class="' + sign(s.ml.d) + '">' + money(s.ml.d) + '</em>') + '</div>' +
+    // What the total would be if skipped picks didn't cost anything (skipD is the skips' cost, a negative number).
+    '<div class="noskip"><span>Without Skips</span><b class="' + sign(s.d - s.skipD) + '">' + money(s.d - s.skipD) + '</b>' +
+      '<em>' + (s.skip ? s.skip + ' skipped, ' + money(s.skipD) : 'No skips') + '</em></div>' +
     '<h3>Season Splits</h3>' + splitsTable(s.splits) +
     '<h3>By Day</h3>' + (st.days.length ? '<ul class="days">' + st.days.map(d => {
       // A day with no games, or one where you made no picks at all, is a single line that doesn't open.
@@ -995,7 +1000,7 @@ $('acctForm').addEventListener('submit', async e => {
 // Served by Apps Script, the page calls the server directly. As the home-screen app (GitHub Pages) it sends the same
 // request to the web app's /exec link (doPost). text/plain keeps it a simple request, so the browser allows it.
 // This page's version. Changed with every update, so the home-screen app can tell when GitHub has a newer page.
-const BUILD = '20261220151605';
+const BUILD = '20261222023320';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyhHuTKpaNdzXerU2xtgDWRIu7aV2Ty3YuFflRXAAUqOM4MN0GxUPMxQXs4nwpE0Isa/exec';
 const call = (fn, ...args) => window.google?.script?.run
   ? new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args))
