@@ -860,7 +860,7 @@ function renderStats(box, id, title) {
     ? '<span class="fv">' + (f.logo ? '<img src="' + esc(f.logo) + '" alt="" loading="lazy">' : '') + '<b>' + esc(f.abbr || f.name) + '</b><em>' + recTxt(f) + '</em><i class="' + sign(f.d) + '">' + money(f.d) + '</i></span>'
     : '<span class="fv none">Not Yet</span>') + '</div>';
   box.innerHTML = '<h2>' + esc(title) + '</h2>' +
-    '<div class="facts">' + fact('Favorite Conference', st.facts.conf) + fact('Favorite Team', st.facts.team) + fact('Nemesis Team', st.facts.nemesis) + '</div>' +
+    '<div class="facts">' + fact('Favorite Conference', st.facts.conf) + fact('Nemesis Conference', st.facts.confNemesis) + fact('Favorite Team', st.facts.team) + fact('Nemesis Team', st.facts.nemesis) + '</div>' +
     '<div class="tiles">' + tile('Total', money(s.d), '', sign(s.d)) +
     tile('ATS', recTxt(s.ats), '<em class="' + sign(s.ats.d) + '">' + money(s.ats.d) + '</em>') +
     tile('ML', recTxt(s.ml), '<em class="' + sign(s.ml.d) + '">' + money(s.ml.d) + '</em>') + '</div>' +
@@ -1000,7 +1000,7 @@ $('acctForm').addEventListener('submit', async e => {
 // Served by Apps Script, the page calls the server directly. As the home-screen app (GitHub Pages) it sends the same
 // request to the web app's /exec link (doPost). text/plain keeps it a simple request, so the browser allows it.
 // This page's version. Changed with every update, so the home-screen app can tell when GitHub has a newer page.
-const BUILD = '20261222023320';
+const BUILD = '20261222035855';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyhHuTKpaNdzXerU2xtgDWRIu7aV2Ty3YuFflRXAAUqOM4MN0GxUPMxQXs4nwpE0Isa/exec';
 const call = (fn, ...args) => window.google?.script?.run
   ? new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args))
