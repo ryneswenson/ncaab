@@ -313,6 +313,7 @@ td.pos{color:var(--ok)}td.neg{color:var(--no)}
 @media(max-width:420px){table{font-size:13px}th,td,th:nth-child(n+3),td:nth-child(n+3){padding-inline:3px}}
 </style>
   <section id="standings" class="hide">
+    <div class="toggles" style="margin:16px 0 0"><button type="button" id="noSkips" aria-pressed="false">Without Skips</button></div>
     <div class="boards" id="boards"></div>
     <p class="foot" style="margin:-24px 0 40px">* Units and dollars are based on hypothetical $100 bets: spread picks at -110, moneyline picks at the odds posted with the morning slate. 1 unit = $100. Each skipped pick costs 0.10 units ($10).</p>
   </section>
@@ -382,7 +383,7 @@ button.pname{background:none;border:0;padding:0;font:inherit;color:inherit;text-
       <li>Moneyline picks pay at the odds posted with the morning slate: +130 pays 1.30 units on a win, -155 pays 0.65 units. A loss costs 1 unit.</li>
     </ul>
     <h2>Matchups Included</h2>
-    <p>A game is on the slate when at least one team is in the NCAA NET top 100, or at least one team plays in the ACC, Big Ten, Big 12, Big East or SEC. All spreads, moneylines, and slate updates are posted each morning around 10 AM Eastern, using that morning's NET rankings.</p>
+    <p>A game is on the slate when at least one team is in the NCAA NET top 100, or at least one team plays in the ACC, Big Ten, Big 12, Big East or SEC. All spreads, moneylines, and slate updates are posted each morning using that morning's NET rankings.</p>
     <h2>Submission Rules</h2>
     <ul>
       <li>Picks save as you make them and will lock at tipoff.</li>
@@ -438,6 +439,7 @@ function standings() {
 function render() {
   const signedIn = !!(S.uid && S.players[S.uid]);
   if (S.view === 'mystats' && !signedIn) S.view = 'picks';
+  if (S.view !== 'standings') S.noSkips = false; // Without Skips is off again whenever you come back to Standings
   $('tab-mystats').classList.toggle('hide', !signedIn);
   for (const v of ['picks', 'standings', 'mystats', 'rules', 'team', 'player']) {
     $(v).classList.toggle('hide', S.view !== v);
@@ -642,7 +644,7 @@ function renderPicks() {
   renderFilters(games.length > 0);
   const loading = !S.loaded || !day; // this day hasn't arrived from the server yet (first open, or just switched days)
   $('daySub').textContent = loading ? '' : proj
-    ? 'Projected: ' + plural(games.length, 'game') + ', based on the latest NET. The final list, spreads and moneylines post ' + (S.date === today ? 'this' : 'that') + ' morning around 10 AM Eastern, and picks open then.'
+    ? 'Projected: ' + plural(games.length, 'game') + ', based on the latest NET. The final list, spreads, and moneylines post ' + (S.date === today ? 'this' : 'that') + ' morning around 9:15 AM EST. Picks open then.'
     : games.length ? plural(games.length, 'game') + ', ' + done + ' of ' + total + ' picks made. Times shown in your time zone.' : '';
   if (proj) $('submitBar').classList.add('hide'); else renderSubmit(games, mine, done, total);
   const md = !loading && !proj && S.uid && S.players[S.uid] ? S.myDay[S.date] : null;
@@ -656,9 +658,10 @@ function renderPicks() {
     : '<b>Everyone has made picks.</b>';
   if (loading) { $('slate').innerHTML = '<p class="empty">Loading\u2026</p>'; return; }
   if (!games.length) {
-    $('slate').innerHTML = '<p class="empty">' + (S.date >= today
-      ? 'No games posted for this day yet. The slate goes up around 10 AM Eastern.'
-      : 'No eligible games on this day.') + '</p>';
+    // Every day through 30 days ahead has a projection, so an empty day means no eligible games; past that, nothing yet.
+    const far = new Date(today + 'T12:00:00Z'); far.setUTCDate(far.getUTCDate() + 30);
+    $('slate').innerHTML = '<p class="empty">' + (S.date > far.toISOString().slice(0, 10)
+      ? 'Projected games show up to 30 days ahead.' : 'No eligible games on this day.') + '</p>';
     return;
   }
   if (!shown.length) { $('slate').innerHTML = '<p class="empty">No games match these filters.</p>'; return; }
@@ -711,13 +714,17 @@ function shortName(name) {
 function renderStandings() {
   const rows = standings();
   if (!rows.length) { $('boards').innerHTML = '<p class="empty">No players yet.</p>'; return; }
+  $('noSkips').setAttribute('aria-pressed', !!S.noSkips);
+  // Without Skips (off whenever Standings opens): Units and $ leave out what skips cost (0.10 units each).
+  // The order stays the real standings order.
+  const units = x => S.noSkips ? x.u - x.skip * SKIP : x.u;
   const board = (title, key) => {
     const list = rows.slice().sort((a, b) => b.rec[key].u - a.rec[key].u || b.rec[key].w - a.rec[key].w || a.name.localeCompare(b.name));
     return '<div class="board"><h2>' + title + '</h2><table><thead><tr><th>#</th><th>Player</th><th>Record</th><th>Skipped</th><th>Units*</th><th>$*</th></tr></thead><tbody>' +
       list.map((r, i) => { const x = r.rec[key];
         return '<tr class="' + (r.uid === S.uid ? 'mine ' : '') + (i === 0 ? 'lead' : '') + '"><td>' + (i + 1) + '</td><td><button type="button" class="pname" data-player="' + esc(r.uid) + '">' + esc(shortName(r.name)) + '</button>' +
-        '</td><td>' + x.w + '-' + x.l + (x.p ? '-' + x.p : '') + '</td><td>' + x.skip + '</td><td class="' + (x.u < 0 ? 'neg' : 'pos') + '">' + fmtU(x.u) +
-        '</td><td class="' + (x.u < 0 ? 'neg' : 'pos') + '">' + fmtD(x.u) + '</td></tr>'; }).join('') +
+        '</td><td>' + x.w + '-' + x.l + (x.p ? '-' + x.p : '') + '</td><td>' + x.skip + '</td><td class="' + (units(x) < 0 ? 'neg' : 'pos') + '">' + fmtU(units(x)) +
+        '</td><td class="' + (units(x) < 0 ? 'neg' : 'pos') + '">' + fmtD(units(x)) + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
   };
   $('boards').innerHTML = board('Combined', 'all') + board('Against The Spread', 'ats') + board('Moneyline', 'su');
@@ -879,6 +886,7 @@ function renderStats(box, id, title) {
         (open ? '<div class="dayopen">' + splitsTable(d.splits) + '</div>' : '') + '</li>';
     }).join('') + '</ul>' : '<p class="msnote">No finished games yet.</p>');
 }
+$('noSkips').onclick = () => { S.noSkips = !S.noSkips; render(); };
 document.addEventListener('click', e => {
   const pn = e.target.closest('[data-player]');
   if (pn) { openPlayer(pn.dataset.player); return; }
@@ -1000,7 +1008,7 @@ $('acctForm').addEventListener('submit', async e => {
 // Served by Apps Script, the page calls the server directly. As the home-screen app (GitHub Pages) it sends the same
 // request to the web app's /exec link (doPost). text/plain keeps it a simple request, so the browser allows it.
 // This page's version. Changed with every update, so the home-screen app can tell when GitHub has a newer page.
-const BUILD = '20261222035855';
+const BUILD = '20261223021252';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyhHuTKpaNdzXerU2xtgDWRIu7aV2Ty3YuFflRXAAUqOM4MN0GxUPMxQXs4nwpE0Isa/exec';
 const call = (fn, ...args) => window.google?.script?.run
   ? new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args))
