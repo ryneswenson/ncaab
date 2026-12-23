@@ -142,10 +142,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 #remOff{margin-top:2px}
 </style>
 <style>
-.lockline{background:var(--acc2);border-bottom:1px solid var(--line);font-size:15px}
-.lockline .wrap{padding-top:12px;padding-bottom:12px}
 </style>
-<div class="lockline"><div class="wrap"><b>Picks save as you make them.</b> Press Submit to lock in your day, or Edit Picks to unlock it. Every pick locks for good when its game tips off.</div></div>
 <main class="wrap">
   <div id="msg" class="note hide" role="status"></div>
   <section id="join" class="join hide">
@@ -1008,7 +1005,7 @@ $('acctForm').addEventListener('submit', async e => {
 // Served by Apps Script, the page calls the server directly. As the home-screen app (GitHub Pages) it sends the same
 // request to the web app's /exec link (doPost). text/plain keeps it a simple request, so the browser allows it.
 // This page's version. Changed with every update, so the home-screen app can tell when GitHub has a newer page.
-const BUILD = '20261223021252';
+const BUILD = '20261223022724';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyhHuTKpaNdzXerU2xtgDWRIu7aV2Ty3YuFflRXAAUqOM4MN0GxUPMxQXs4nwpE0Isa/exec';
 const call = (fn, ...args) => window.google?.script?.run
   ? new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args))
